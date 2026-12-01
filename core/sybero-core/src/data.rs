@@ -42,7 +42,9 @@ pub struct Species {
 }
 
 impl Species {
-    pub fn type_list(&self) -> Vec<Type> { self.types.iter().filter_map(|t| Type::parse(t)).collect() }
+    pub fn type_list(&self) -> Vec<Type> {
+        self.types.iter().filter_map(|t| Type::parse(t)).collect()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -107,17 +109,32 @@ pub struct Move {
     #[serde(default)]
     pub short_desc: String,
 }
-fn one() -> u8 { 1 }
+fn one() -> u8 {
+    1
+}
 
 impl Move {
-    pub fn ty(&self) -> Type { Type::parse(&self.move_type).unwrap_or(Type::Normal) }
-    pub fn has_flag(&self, f: &str) -> bool { self.flags.iter().any(|x| x == f) }
-    pub fn is_spread(&self) -> bool { matches!(self.target.as_str(), "allAdjacentFoes" | "allAdjacent") }
-    pub fn is_damaging(&self) -> bool { self.category != Category::Status }
+    pub fn ty(&self) -> Type {
+        Type::parse(&self.move_type).unwrap_or(Type::Normal)
+    }
+    pub fn has_flag(&self, f: &str) -> bool {
+        self.flags.iter().any(|x| x == f)
+    }
+    pub fn is_spread(&self) -> bool {
+        matches!(self.target.as_str(), "allAdjacentFoes" | "allAdjacent")
+    }
+    pub fn is_damaging(&self) -> bool {
+        self.category != Category::Status
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Ability { pub id: String, pub name: String, #[serde(default)] pub short_desc: String }
+pub struct Ability {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub short_desc: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Item {
@@ -130,19 +147,36 @@ pub struct Item {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Nature { pub id: String, pub name: String, pub plus: Option<String>, pub minus: Option<String> }
+pub struct Nature {
+    pub id: String,
+    pub name: String,
+    pub plus: Option<String>,
+    pub minus: Option<String>,
+}
 
 impl Nature {
     /// Multiplicador em décimos (9, 10, 11).
     pub fn tenths(&self, s: Stat) -> u32 {
         let k = stat_key(s);
-        if self.plus.as_deref() == Some(k) && self.minus.as_deref() != Some(k) { 11 }
-        else if self.minus.as_deref() == Some(k) && self.plus.as_deref() != Some(k) { 9 } else { 10 }
+        if self.plus.as_deref() == Some(k) && self.minus.as_deref() != Some(k) {
+            11
+        } else if self.minus.as_deref() == Some(k) && self.plus.as_deref() != Some(k) {
+            9
+        } else {
+            10
+        }
     }
 }
 
 pub fn stat_key(s: Stat) -> &'static str {
-    match s { Stat::Hp => "hp", Stat::Atk => "atk", Stat::Def => "def", Stat::Spa => "spa", Stat::Spd => "spd", Stat::Spe => "spe" }
+    match s {
+        Stat::Hp => "hp",
+        Stat::Atk => "atk",
+        Stat::Def => "def",
+        Stat::Spa => "spa",
+        Stat::Spd => "spd",
+        Stat::Spe => "spe",
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -178,7 +212,11 @@ pub struct Dataset {
 }
 
 #[derive(Debug)]
-pub enum DataError { Parse(String), Integrity { expected: String, actual: String }, Invalid(String) }
+pub enum DataError {
+    Parse(String),
+    Integrity { expected: String, actual: String },
+    Invalid(String),
+}
 
 impl std::fmt::Display for DataError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -195,7 +233,9 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-pub fn to_id(s: &str) -> String { s.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect() }
+pub fn to_id(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_lowercase()).collect()
+}
 
 impl Dataset {
     /// Carrega e valida; se `expected_sha256` for informado, verifica integridade do arquivo.
@@ -223,8 +263,15 @@ impl Dataset {
             it_idx: idx(raw.items.iter().map(|s| &s.id).collect()),
             ab_idx: idx(raw.abilities.iter().map(|s| &s.id).collect()),
             na_idx: idx(raw.natures.iter().map(|s| &s.id).collect()),
-            meta: raw.meta, sha256: sha, species: raw.species, moves: raw.moves,
-            abilities: raw.abilities, items: raw.items, natures: raw.natures, chart, learnsets: raw.learnsets,
+            meta: raw.meta,
+            sha256: sha,
+            species: raw.species,
+            moves: raw.moves,
+            abilities: raw.abilities,
+            items: raw.items,
+            natures: raw.natures,
+            chart,
+            learnsets: raw.learnsets,
         };
         ds.check_consistency()?;
         Ok(ds)
@@ -232,28 +279,46 @@ impl Dataset {
 
     fn check_consistency(&self) -> Result<(), DataError> {
         for s in &self.species {
-            if s.type_list().is_empty() { return Err(DataError::Invalid(format!("{} sem tipo", s.id))); }
+            if s.type_list().is_empty() {
+                return Err(DataError::Invalid(format!("{} sem tipo", s.id)));
+            }
         }
         for m in &self.moves {
-            if Type::parse(&m.move_type).is_none() { return Err(DataError::Invalid(format!("{} tipo inválido", m.id))); }
+            if Type::parse(&m.move_type).is_none() {
+                return Err(DataError::Invalid(format!("{} tipo inválido", m.id)));
+            }
         }
         Ok(())
     }
 
-    pub fn species(&self, id: &str) -> Option<&Species> { self.sp_idx.get(&to_id(id)).map(|i| &self.species[*i]) }
-    pub fn move_(&self, id: &str) -> Option<&Move> { self.mv_idx.get(&to_id(id)).map(|i| &self.moves[*i]) }
-    pub fn item(&self, id: &str) -> Option<&Item> { self.it_idx.get(&to_id(id)).map(|i| &self.items[*i]) }
-    pub fn ability(&self, id: &str) -> Option<&Ability> { self.ab_idx.get(&to_id(id)).map(|i| &self.abilities[*i]) }
-    pub fn nature(&self, id: &str) -> Option<&Nature> { self.na_idx.get(&to_id(id)).map(|i| &self.natures[*i]) }
+    pub fn species(&self, id: &str) -> Option<&Species> {
+        self.sp_idx.get(&to_id(id)).map(|i| &self.species[*i])
+    }
+    pub fn move_(&self, id: &str) -> Option<&Move> {
+        self.mv_idx.get(&to_id(id)).map(|i| &self.moves[*i])
+    }
+    pub fn item(&self, id: &str) -> Option<&Item> {
+        self.it_idx.get(&to_id(id)).map(|i| &self.items[*i])
+    }
+    pub fn ability(&self, id: &str) -> Option<&Ability> {
+        self.ab_idx.get(&to_id(id)).map(|i| &self.abilities[*i])
+    }
+    pub fn nature(&self, id: &str) -> Option<&Nature> {
+        self.na_idx.get(&to_id(id)).map(|i| &self.natures[*i])
+    }
     pub fn learnset(&self, species: &str) -> &[String] {
         self.learnsets.get(&to_id(species)).map(|v| v.as_slice()).unwrap_or(&[])
     }
     pub fn can_learn(&self, species: &str, mv: &str) -> bool {
         let m = to_id(mv);
-        self.learnset(species).iter().any(|x| *x == m)
+        self.learnset(species).contains(&m)
     }
-    pub fn effectiveness(&self, atk: Type, def: Type) -> f32 { self.chart[atk.idx()][def.idx()] }
-    pub fn effectiveness_vs(&self, atk: Type, defs: &[Type]) -> f32 { defs.iter().map(|d| self.effectiveness(atk, *d)).product() }
+    pub fn effectiveness(&self, atk: Type, def: Type) -> f32 {
+        self.chart[atk.idx()][def.idx()]
+    }
+    pub fn effectiveness_vs(&self, atk: Type, defs: &[Type]) -> f32 {
+        defs.iter().map(|d| self.effectiveness(atk, *d)).product()
+    }
 
     /// Forma Mega resultante de espécie + item, se houver.
     pub fn mega_for(&self, species: &str, item: &str) -> Option<&Species> {
@@ -295,10 +360,21 @@ pub struct Ruleset {
 }
 
 impl Ruleset {
-    pub fn from_json(s: &str) -> Result<Ruleset, DataError> { serde_json::from_str(s).map_err(|e| DataError::Parse(e.to_string())) }
-    pub fn builtin_singles() -> Ruleset { Self::from_json(include_str!("../../../shared/rulesets/champions_singles.json")).expect("ruleset embutido") }
-    pub fn builtin_doubles() -> Ruleset { Self::from_json(include_str!("../../../shared/rulesets/champions_doubles.json")).expect("ruleset embutido") }
-    pub fn builtin(format: Format) -> Ruleset { match format { Format::Singles => Self::builtin_singles(), Format::Doubles => Self::builtin_doubles() } }
+    pub fn from_json(s: &str) -> Result<Ruleset, DataError> {
+        serde_json::from_str(s).map_err(|e| DataError::Parse(e.to_string()))
+    }
+    pub fn builtin_singles() -> Ruleset {
+        Self::from_json(include_str!("../../../shared/rulesets/champions_singles.json")).expect("ruleset embutido")
+    }
+    pub fn builtin_doubles() -> Ruleset {
+        Self::from_json(include_str!("../../../shared/rulesets/champions_doubles.json")).expect("ruleset embutido")
+    }
+    pub fn builtin(format: Format) -> Ruleset {
+        match format {
+            Format::Singles => Self::builtin_singles(),
+            Format::Doubles => Self::builtin_doubles(),
+        }
+    }
 }
 
 /// Cálculo de atributo final conforme o sistema do ruleset.
@@ -310,11 +386,15 @@ pub fn calc_stat(rs: &Ruleset, base: u16, points: u16, stat: Stat, nature: Optio
     let raw = match rs.stat_system.as_str() {
         "mainline_ev" => {
             let core = (2 * b + 31 + p / 4) * lvl / 100;
-            if stat == Stat::Hp { return (core + lvl + 10) as u16; }
+            if stat == Stat::Hp {
+                return (core + lvl + 10) as u16;
+            }
             core + 5
         }
         _ => {
-            if stat == Stat::Hp { return (b + p + 75) as u16; }
+            if stat == Stat::Hp {
+                return (b + p + 75) as u16;
+            }
             b + p + 20
         }
     };
@@ -324,7 +404,9 @@ pub fn calc_stat(rs: &Ruleset, base: u16, points: u16, stat: Stat, nature: Optio
 
 pub fn calc_stats(rs: &Ruleset, base: &Stats, points: &Stats, nature: Option<&Nature>) -> Stats {
     let mut out = Stats::default();
-    for s in Stat::ALL { out.set(s, calc_stat(rs, base.get(s), points.get(s), s, nature)); }
+    for s in Stat::ALL {
+        out.set(s, calc_stat(rs, base.get(s), points.get(s), s, nature));
+    }
     out
 }
 

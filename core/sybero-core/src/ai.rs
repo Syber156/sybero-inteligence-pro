@@ -14,7 +14,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum Profile { UltraLite, Balanced, Performance }
+pub enum Profile {
+    UltraLite,
+    Balanced,
+    Performance,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Budget {
@@ -37,7 +41,15 @@ impl Budget {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DamageSummary { pub user: String, pub mv: String, pub target: String, pub min_pct: f64, pub max_pct: f64, pub ko_chance: Option<f64>, pub supported: bool }
+pub struct DamageSummary {
+    pub user: String,
+    pub mv: String,
+    pub target: String,
+    pub min_pct: f64,
+    pub max_pct: f64,
+    pub ko_chance: Option<f64>,
+    pub supported: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ActionEval {
@@ -53,7 +65,11 @@ pub struct ActionEval {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct OppResponse { pub label: String, pub weight: f64, pub heuristic_for_us: f64 }
+pub struct OppResponse {
+    pub label: String,
+    pub weight: f64,
+    pub heuristic_for_us: f64,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Confidence {
@@ -84,17 +100,30 @@ pub struct Recommendation {
 
 /// Avaliação heurística (0..1) do ponto de vista de `side`.
 pub fn evaluate(st: &BattleState, side: usize) -> f64 {
-    if let Some(w) = st.winner { return match w { Some(x) if x == side => 1.0, Some(_) => 0.0, None => 0.5 }; }
+    if let Some(w) = st.winner {
+        return match w {
+            Some(x) if x == side => 1.0,
+            Some(_) => 0.0,
+            None => 0.5,
+        };
+    }
     let score = |i: usize| -> f64 {
         let sd = &st.sides[i];
         let mut s = 0.0;
         for m in sd.team.iter().filter(|m| !m.fainted()) {
-            let st_pen = match m.status { Some(Status::Slp) | Some(Status::Frz) => 0.7, Some(Status::Tox) => 0.8, Some(_) => 0.88, None => 1.0 };
+            let st_pen = match m.status {
+                Some(Status::Slp) | Some(Status::Frz) => 0.7,
+                Some(Status::Tox) => 0.8,
+                Some(_) => 0.88,
+                None => 1.0,
+            };
             s += (0.45 + 0.55 * m.hp_frac()) * st_pen;
         }
         for a in sd.active.iter().flatten() {
             let m = &sd.team[*a];
-            if m.fainted() { continue; }
+            if m.fainted() {
+                continue;
+            }
             let b = m.boosts;
             let off = b.atk.max(b.spa) as f64;
             s += (off.clamp(-3.0, 3.0) * 0.06) + (b.spe.clamp(-2, 2) as f64 * 0.04) + ((b.def + b.spd) as f64).clamp(-4.0, 4.0) * 0.02;
@@ -120,10 +149,17 @@ fn action_label(ds: &Dataset, st: &BattleState, s: Slot, a: &Action) -> String {
         }
         Action::Move { idx, target, mega } => {
             let mv = m.moves.get(*idx).and_then(|x| ds.move_(x)).map(|x| x.name.clone()).unwrap_or("Struggle".into());
-            let tgt = target.and_then(|t| st.mon(t)).map(|t| {
-                let n = ds.species(&t.species).map(|x| x.name.clone()).unwrap_or(t.species.clone());
-                if target.unwrap().side == s.side { format!(" → aliado {n}") } else { format!(" → {n}") }
-            }).unwrap_or_default();
+            let tgt = target
+                .and_then(|t| st.mon(t))
+                .map(|t| {
+                    let n = ds.species(&t.species).map(|x| x.name.clone()).unwrap_or(t.species.clone());
+                    if target.unwrap().side == s.side {
+                        format!(" → aliado {n}")
+                    } else {
+                        format!(" → {n}")
+                    }
+                })
+                .unwrap_or_default();
             format!("{}{name}: {mv}{tgt}", if *mega { "[Mega] " } else { "" })
         }
     }
@@ -151,13 +187,24 @@ fn quick_value(ds: &Dataset, st: &BattleState, s: Slot, a: &Action) -> f64 {
             let mut v = 0.0;
             for t in targets {
                 let Some(tm) = st.mon(t) else { continue };
-                if t.side == s.side { v -= 0.3; continue; }
-                let f = FieldCtx { weather: st.weather(), terrain: st.field.terrain, doubles: st.format == Format::Doubles, spread: mv.is_spread(), ..Default::default() };
+                if t.side == s.side {
+                    v -= 0.3;
+                    continue;
+                }
+                let f = FieldCtx {
+                    weather: st.weather(),
+                    terrain: st.field.terrain,
+                    doubles: st.format == Format::Doubles,
+                    spread: mv.is_spread(),
+                    ..Default::default()
+                };
                 let (r, _) = damage::rolls(ds, &m.combatant(st.level), &tm.combatant(st.level), mv, &f, false);
                 let mean = r.iter().sum::<u32>() as f64 / 16.0;
                 v += (mean / tm.hp.max(1) as f64).min(1.0) * mv.acc.map(|x| x as f64 / 100.0).unwrap_or(1.0);
             }
-            if mv.id == "fakeout" { v += 0.25; }
+            if mv.id == "fakeout" {
+                v += 0.25;
+            }
             v + bonus
         }
     }
@@ -166,15 +213,24 @@ fn quick_value(ds: &Dataset, st: &BattleState, s: Slot, a: &Action) -> f64 {
 /// Ações conjuntas podadas para um lado.
 pub fn joint_actions(ds: &Dataset, st: &BattleState, side: usize, k: usize) -> Vec<Vec<(Slot, Action)>> {
     let slots: Vec<Slot> = (0..st.sides[side].active.len()).map(|slot| Slot { side, slot }).filter(|s| st.mon(*s).is_some()).collect();
-    if slots.is_empty() { return vec![vec![]]; }
-    let per: Vec<Vec<(Slot, Action)>> = slots.iter().map(|s| {
-        let mut v: Vec<(f64, Action)> = st.legal_actions(ds, *s).into_iter().map(|a| (quick_value(ds, st, *s, &a), a)).collect();
-        v.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
-        // garante ao menos uma troca e uma proteção quando existirem
-        let mut keep: Vec<Action> = v.iter().take(k).map(|x| x.1.clone()).collect();
-        if let Some(sw) = v.iter().find(|x| matches!(x.1, Action::Switch { .. })) { if !keep.contains(&sw.1) { keep.push(sw.1.clone()); } }
-        keep.into_iter().map(|a| (*s, a)).collect()
-    }).collect();
+    if slots.is_empty() {
+        return vec![vec![]];
+    }
+    let per: Vec<Vec<(Slot, Action)>> = slots
+        .iter()
+        .map(|s| {
+            let mut v: Vec<(f64, Action)> = st.legal_actions(ds, *s).into_iter().map(|a| (quick_value(ds, st, *s, &a), a)).collect();
+            v.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+            // garante ao menos uma troca e uma proteção quando existirem
+            let mut keep: Vec<Action> = v.iter().take(k).map(|x| x.1.clone()).collect();
+            if let Some(sw) = v.iter().find(|x| matches!(x.1, Action::Switch { .. })) {
+                if !keep.contains(&sw.1) {
+                    keep.push(sw.1.clone());
+                }
+            }
+            keep.into_iter().map(|a| (*s, a)).collect()
+        })
+        .collect();
     let mut out: Vec<Vec<(Slot, Action)>> = vec![vec![]];
     for options in per {
         let mut next = Vec::new();
@@ -186,7 +242,11 @@ pub fn joint_actions(ds: &Dataset, st: &BattleState, side: usize, k: usize) -> V
                     (Action::Move { mega: true, .. }, Action::Move { mega: true, .. }) => true,
                     _ => false,
                 });
-                if !clash { let mut p = prefix.clone(); p.push(o.clone()); next.push(p); }
+                if !clash {
+                    let mut p = prefix.clone();
+                    p.push(o.clone());
+                    next.push(p);
+                }
             }
         }
         out = next;
@@ -199,10 +259,17 @@ fn greedy(ds: &Dataset, st: &BattleState, side: usize, rng: &mut SmallRng) -> Ve
     let mut v = Vec::new();
     for slot in 0..st.sides[side].active.len() {
         let s = Slot { side, slot };
-        if st.mon(s).is_none() { continue; }
+        if st.mon(s).is_none() {
+            continue;
+        }
         let acts = st.legal_actions(ds, s);
-        let best = acts.iter().filter(|a| !matches!(a, Action::Switch { .. })).map(|a| (quick_value(ds, st, s, a) + rng.gen::<f64>() * 0.05, a))
-            .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap()).map(|x| x.1.clone()).unwrap_or(Action::Pass);
+        let best = acts
+            .iter()
+            .filter(|a| !matches!(a, Action::Switch { .. }))
+            .map(|a| (quick_value(ds, st, s, a) + rng.gen::<f64>() * 0.05, a))
+            .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap())
+            .map(|x| x.1.clone())
+            .unwrap_or(Action::Pass);
         v.push((s, best));
     }
     v
@@ -240,46 +307,68 @@ pub fn recommend(input: &SearchInput, cancel: &AtomicBool, mut on_progress: impl
     let mut last: Option<Recommendation> = None;
     let mut next_report = 1u32;
     while rounds < input.budget.max_rounds {
-        if cancel.load(Ordering::Relaxed) { return Err(Cancelled); }
-        if t0.elapsed().as_millis() as u64 >= input.budget.max_ms && rounds > 0 { break; }
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Cancelled);
+        }
+        if t0.elapsed().as_millis() as u64 >= input.budget.max_ms && rounds > 0 {
+            break;
+        }
         // Uma amostra para cada par (i, j), em paralelo por blocos de i.
         let world_pick = {
             let mut r = SmallRng::seed_from_u64(input.seed ^ (rounds as u64).wrapping_mul(0x9E37_79B9));
             let mut x = r.gen::<f64>() * total_w;
             let mut k = 0;
-            for (i, w) in input.worlds.iter().enumerate() { x -= w.1; if x <= 0.0 { k = i; break; } k = i; }
+            for (i, w) in input.worlds.iter().enumerate() {
+                x -= w.1;
+                if x <= 0.0 {
+                    k = i;
+                    break;
+                }
+                k = i;
+            }
             k
         };
         let world = &input.worlds[world_pick].0;
         let chunk = ni.div_ceil(threads);
         let results: Vec<Vec<(usize, usize, f64)>> = std::thread::scope(|sc| {
-            let hs: Vec<_> = (0..threads).map(|tid| {
-                let mine = &mine; let theirs = &theirs;
-                sc.spawn(move || {
-                    let mut rng = SmallRng::seed_from_u64(input.seed.wrapping_add((rounds as u64) << 20).wrapping_add(tid as u64));
-                    let mut out = Vec::new();
-                    for i in (tid * chunk)..((tid + 1) * chunk).min(ni) {
-                        if cancel.load(Ordering::Relaxed) { break; }
-                        for j in 0..nj {
-                            let mut st = world.clone();
-                            let mut choices = mine[i].clone();
-                            choices.extend(theirs[j].iter().cloned());
-                            st.step(ds, &choices, &mut rng);
-                            for _ in 0..input.budget.rollout_depth {
-                                if st.winner.is_some() { break; }
-                                let mut c = greedy(ds, &st, side, &mut rng);
-                                c.extend(greedy(ds, &st, 1 - side, &mut rng));
-                                st.step(ds, &c, &mut rng);
+            let hs: Vec<_> = (0..threads)
+                .map(|tid| {
+                    let mine = &mine;
+                    let theirs = &theirs;
+                    sc.spawn(move || {
+                        let mut rng = SmallRng::seed_from_u64(input.seed.wrapping_add((rounds as u64) << 20).wrapping_add(tid as u64));
+                        let mut out = Vec::new();
+                        for i in (tid * chunk)..((tid + 1) * chunk).min(ni) {
+                            if cancel.load(Ordering::Relaxed) {
+                                break;
                             }
-                            out.push((i, j, evaluate(&st, side)));
+                            for j in 0..nj {
+                                let mut st = world.clone();
+                                let mut choices = mine[i].clone();
+                                choices.extend(theirs[j].iter().cloned());
+                                st.step(ds, &choices, &mut rng);
+                                for _ in 0..input.budget.rollout_depth {
+                                    if st.winner.is_some() {
+                                        break;
+                                    }
+                                    let mut c = greedy(ds, &st, side, &mut rng);
+                                    c.extend(greedy(ds, &st, 1 - side, &mut rng));
+                                    st.step(ds, &c, &mut rng);
+                                }
+                                out.push((i, j, evaluate(&st, side)));
+                            }
                         }
-                    }
-                    out
+                        out
+                    })
                 })
-            }).collect();
+                .collect();
             hs.into_iter().map(|h| h.join().unwrap_or_default()).collect()
         });
-        for (i, j, v) in results.into_iter().flatten() { sum[i][j] += v; cnt[i][j] += 1; sims += 1; }
+        for (i, j, v) in results.into_iter().flatten() {
+            sum[i][j] += v;
+            cnt[i][j] += 1;
+            sims += 1;
+        }
         rounds += 1;
         if rounds >= next_report || rounds == input.budget.max_rounds {
             next_report *= 2;
@@ -288,7 +377,9 @@ pub fn recommend(input: &SearchInput, cancel: &AtomicBool, mut on_progress: impl
             last = Some(r);
         }
     }
-    if cancel.load(Ordering::Relaxed) { return Err(Cancelled); }
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Cancelled);
+    }
     let _ = last;
     let r = build(input, base, &mine, &theirs, &sum, &cnt, rounds, sims, t0.elapsed().as_millis() as u64, true);
     on_progress(&r);
@@ -296,8 +387,18 @@ pub fn recommend(input: &SearchInput, cancel: &AtomicBool, mut on_progress: impl
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build(input: &SearchInput, base: &BattleState, mine: &[Vec<(Slot, Action)>], theirs: &[Vec<(Slot, Action)>],
-         sum: &[Vec<f64>], cnt: &[Vec<u32>], rounds: u32, sims: u64, elapsed: u64, complete: bool) -> Recommendation {
+fn build(
+    input: &SearchInput,
+    base: &BattleState,
+    mine: &[Vec<(Slot, Action)>],
+    theirs: &[Vec<(Slot, Action)>],
+    sum: &[Vec<f64>],
+    cnt: &[Vec<u32>],
+    rounds: u32,
+    sims: u64,
+    elapsed: u64,
+    complete: bool,
+) -> Recommendation {
     let ds = input.ds;
     let side = input.side;
     let mean = |i: usize, j: usize| if cnt[i][j] == 0 { 0.5 } else { sum[i][j] / cnt[i][j] as f64 };
@@ -310,13 +411,15 @@ fn build(input: &SearchInput, base: &BattleState, mine: &[Vec<(Slot, Action)>], 
         let s: f64 = e.iter().sum();
         e.into_iter().map(|x| x / s).collect()
     };
-    let mut scored: Vec<(usize, f64, f64, f64)> = (0..mine.len()).map(|i| {
-        let w = opp_weights(i);
-        let uniform: f64 = (0..theirs.len()).map(|j| mean(i, j)).sum::<f64>() / theirs.len().max(1) as f64;
-        let expected: f64 = 0.5 * uniform + 0.5 * (0..theirs.len()).map(|j| w[j] * mean(i, j)).sum::<f64>();
-        let worst = (0..theirs.len()).map(|j| mean(i, j)).fold(1.0, f64::min);
-        (i, expected, worst, 0.7 * expected + 0.3 * worst)
-    }).collect();
+    let mut scored: Vec<(usize, f64, f64, f64)> = (0..mine.len())
+        .map(|i| {
+            let w = opp_weights(i);
+            let uniform: f64 = (0..theirs.len()).map(|j| mean(i, j)).sum::<f64>() / theirs.len().max(1) as f64;
+            let expected: f64 = 0.5 * uniform + 0.5 * (0..theirs.len()).map(|j| w[j] * mean(i, j)).sum::<f64>();
+            let worst = (0..theirs.len()).map(|j| mean(i, j)).fold(1.0, f64::min);
+            (i, expected, worst, 0.7 * expected + 0.3 * worst)
+        })
+        .collect();
     scored.sort_by(|a, b| b.3.partial_cmp(&a.3).unwrap());
     let mk = |(i, e, w, r): (usize, f64, f64, f64)| -> ActionEval {
         let acts = mine[i].clone();
@@ -325,33 +428,62 @@ fn build(input: &SearchInput, base: &BattleState, mine: &[Vec<(Slot, Action)>], 
         let mfp = first_probs(ds, base, &acts);
         let mut just = Vec::new();
         for d in &damage {
-            if !d.supported { just.push(format!("{} → {}: dano não modelado", d.mv, d.target)); continue; }
+            if !d.supported {
+                just.push(format!("{} → {}: dano não modelado", d.mv, d.target));
+                continue;
+            }
             let ko = d.ko_chance.map(|k| format!(", chance de KO {:.0}%", k * 100.0)).unwrap_or_default();
             just.push(format!("{} em {}: {:.0}–{:.0}%{ko}", d.mv, d.target, d.min_pct, d.max_pct));
         }
         for (n, p) in &mfp {
-            if *p >= 0.99 { just.push(format!("{n} age antes dos oponentes ativos")); } else if *p <= 0.01 { just.push(format!("{n} age depois dos oponentes")); }
+            if *p >= 0.99 {
+                just.push(format!("{n} age antes dos oponentes ativos"));
+            } else if *p <= 0.01 {
+                just.push(format!("{n} age depois dos oponentes"));
+            }
         }
         just.push(format!("Resultado esperado {:.2} e pior caso {:.2} (escala heurística 0–1)", e, w));
-        ActionEval { label, actions: acts, heuristic_expected: e, heuristic_worst: w, robust_score: r, damage, moves_first_probability: mfp, justification: just }
+        ActionEval {
+            label,
+            actions: acts,
+            heuristic_expected: e,
+            heuristic_worst: w,
+            robust_score: r,
+            damage,
+            moves_first_probability: mfp,
+            justification: just,
+        }
     };
     let best = mk(scored[0]);
     let second = scored.get(1).map(|x| mk(*x));
     let cons_idx = scored.iter().max_by(|a, b| a.2.partial_cmp(&b.2).unwrap()).copied();
     let conservative = cons_idx.filter(|c| c.0 != scored[0].0).map(mk);
     let wb = opp_weights(scored[0].0);
-    let mut resp: Vec<OppResponse> = (0..theirs.len()).map(|j| OppResponse {
-        label: theirs[j].iter().map(|(s, a)| action_label(ds, base, *s, a)).collect::<Vec<_>>().join(" + "),
-        weight: wb[j], heuristic_for_us: mean(scored[0].0, j) }).collect();
+    let mut resp: Vec<OppResponse> = (0..theirs.len())
+        .map(|j| OppResponse {
+            label: theirs[j].iter().map(|(s, a)| action_label(ds, base, *s, a)).collect::<Vec<_>>().join(" + "),
+            weight: wb[j],
+            heuristic_for_us: mean(scored[0].0, j),
+        })
+        .collect();
     resp.sort_by(|a, b| b.weight.partial_cmp(&a.weight).unwrap());
     resp.truncate(3);
     let risks = risks(ds, base, side);
     let search = (rounds as f32 / input.budget.max_rounds.max(1) as f32).min(1.0);
     let overall = (input.data_confidence * 0.4 + input.hidden_info * 0.35 + search * 0.25).clamp(0.0, 1.0);
-    Recommendation { best, second, conservative, opponent_responses: resp, risks,
+    Recommendation {
+        best,
+        second,
+        conservative,
+        opponent_responses: resp,
+        risks,
         confidence: Confidence { data: input.data_confidence, hidden_info: input.hidden_info, search, overall, unknowns: input.unknowns.clone() },
-        rounds, simulations: sims, elapsed_ms: elapsed, complete,
-        disclaimer: "Estimativa baseada em simulação e hipóteses; não garante a melhor jogada.".into() }
+        rounds,
+        simulations: sims,
+        elapsed_ms: elapsed,
+        complete,
+        disclaimer: "Estimativa baseada em simulação e hipóteses; não garante a melhor jogada.".into(),
+    }
 }
 
 fn damage_for(ds: &Dataset, st: &BattleState, acts: &[(Slot, Action)]) -> Vec<DamageSummary> {
@@ -360,16 +492,33 @@ fn damage_for(ds: &Dataset, st: &BattleState, acts: &[(Slot, Action)]) -> Vec<Da
         let Action::Move { idx, target, .. } = a else { continue };
         let Some(m) = st.mon(*s) else { continue };
         let Some(mv) = m.moves.get(*idx).and_then(|x| ds.move_(x)) else { continue };
-        if !mv.is_damaging() { continue; }
+        if !mv.is_damaging() {
+            continue;
+        }
         let targets: Vec<Slot> = if mv.is_spread() { st.foes(s.side) } else { target.iter().copied().collect() };
         for t in targets {
             let Some(tm) = st.mon(t) else { continue };
             let sd = &st.sides[t.side];
-            let f = FieldCtx { weather: st.weather(), terrain: st.field.terrain, doubles: st.format == Format::Doubles,
-                spread: mv.is_spread() && st.foes(s.side).len() > 1, reflect: sd.reflect > 0, light_screen: sd.light_screen > 0, aurora_veil: sd.aurora_veil > 0, helping_hand: false };
+            let f = FieldCtx {
+                weather: st.weather(),
+                terrain: st.field.terrain,
+                doubles: st.format == Format::Doubles,
+                spread: mv.is_spread() && st.foes(s.side).len() > 1,
+                reflect: sd.reflect > 0,
+                light_screen: sd.light_screen > 0,
+                aurora_veil: sd.aurora_veil > 0,
+                helping_hand: false,
+            };
             let r = damage::calculate(ds, &m.combatant(st.level), &tm.combatant(st.level), mv, &f);
-            v.push(DamageSummary { user: m.species.clone(), mv: mv.name.clone(), target: ds.species(&tm.species).map(|x| x.name.clone()).unwrap_or(tm.species.clone()),
-                min_pct: r.min_pct, max_pct: r.max_pct, ko_chance: if r.supported { Some(r.ko.by_hits[0]) } else { None }, supported: r.supported });
+            v.push(DamageSummary {
+                user: m.species.clone(),
+                mv: mv.name.clone(),
+                target: ds.species(&tm.species).map(|x| x.name.clone()).unwrap_or(tm.species.clone()),
+                min_pct: r.min_pct,
+                max_pct: r.max_pct,
+                ko_chance: if r.supported { Some(r.ko.by_hits[0]) } else { None },
+                supported: r.supported,
+            });
         }
     }
     v
@@ -384,7 +533,9 @@ fn first_probs(ds: &Dataset, st: &BattleState, acts: &[(Slot, Action)]) -> Vec<(
         let pr = m.moves.get(*idx).and_then(|x| ds.move_(x)).map(|x| x.priority).unwrap_or(0);
         let me = Actor { id: m.species.clone(), priority: pr, speed: st.speed_of(*s) };
         let mut p = 1.0;
-        for f in st.foes(s.side) { p *= p_first(&me, &Actor { id: String::new(), priority: 0, speed: st.speed_of(f) }, tr); }
+        for f in st.foes(s.side) {
+            p *= p_first(&me, &Actor { id: String::new(), priority: 0, speed: st.speed_of(f) }, tr);
+        }
         v.push((ds.species(&m.species).map(|x| x.name.clone()).unwrap_or(m.species.clone()), p));
     }
     v
@@ -397,17 +548,30 @@ fn risks(ds: &Dataset, st: &BattleState, side: usize) -> Vec<String> {
         let fm = st.mon(f).unwrap();
         for mid in &fm.moves {
             let Some(mv) = ds.move_(mid) else { continue };
-            if !mv.is_damaging() { continue; }
+            if !mv.is_damaging() {
+                continue;
+            }
             for slot in 0..st.sides[side].active.len() {
                 let t = Slot { side, slot };
                 let Some(tm) = st.mon(t) else { continue };
-                let fx = FieldCtx { weather: st.weather(), terrain: st.field.terrain, doubles: st.format == Format::Doubles, spread: mv.is_spread(), ..Default::default() };
+                let fx = FieldCtx {
+                    weather: st.weather(),
+                    terrain: st.field.terrain,
+                    doubles: st.format == Format::Doubles,
+                    spread: mv.is_spread(),
+                    ..Default::default()
+                };
                 let r = damage::calculate(ds, &fm.combatant(st.level), &tm.combatant(st.level), mv, &fx);
                 let p = r.ko.by_hits.first().copied().unwrap_or(0.0);
                 if p >= 0.25 {
                     let tag = if fm.revealed.moves.contains(mid) { "revelado" } else { "hipótese" };
-                    out.push(format!("{} pode nocautear {} com {} ({:.0}%, {tag})",
-                        ds.species(&fm.species).map(|x| x.name.clone()).unwrap_or_default(), ds.species(&tm.species).map(|x| x.name.clone()).unwrap_or_default(), mv.name, p * 100.0));
+                    out.push(format!(
+                        "{} pode nocautear {} com {} ({:.0}%, {tag})",
+                        ds.species(&fm.species).map(|x| x.name.clone()).unwrap_or_default(),
+                        ds.species(&tm.species).map(|x| x.name.clone()).unwrap_or_default(),
+                        mv.name,
+                        p * 100.0
+                    ));
                 }
             }
         }
@@ -425,15 +589,30 @@ mod tests {
     use crate::data::{fixtures::dataset, Ruleset};
 
     fn input<'a>(ds: &'a Dataset, st: BattleState) -> SearchInput<'a> {
-        SearchInput { ds, worlds: vec![(st, 1.0)], side: 0, budget: Budget { max_ms: 3000, max_rounds: 12, threads: 2, top_k_per_slot: 6, rollout_depth: 1, determinizations: 1 },
-            data_confidence: 0.7, hidden_info: 0.5, unknowns: vec![], seed: 42 }
+        SearchInput {
+            ds,
+            worlds: vec![(st, 1.0)],
+            side: 0,
+            budget: Budget { max_ms: 3000, max_rounds: 12, threads: 2, top_k_per_slot: 6, rollout_depth: 1, determinizations: 1 },
+            data_confidence: 0.7,
+            hidden_info: 0.5,
+            unknowns: vec![],
+            seed: 42,
+        }
     }
 
     #[test]
     fn picks_super_effective_ko_in_singles() {
         let ds = dataset();
         let rs = Ruleset::builtin_singles();
-        let a = [set("garchomp", "roughskin", None, "jolly", Stats { atk: 32, spe: 32, hp: 2, ..Default::default() }, &["earthquake", "dragonclaw", "protect", "swordsdance"])];
+        let a = [set(
+            "garchomp",
+            "roughskin",
+            None,
+            "jolly",
+            Stats { atk: 32, spe: 32, hp: 2, ..Default::default() },
+            &["earthquake", "dragonclaw", "protect", "swordsdance"],
+        )];
         let b = [set("incineroar", "blaze", None, "serious", Stats::default(), &["flareblitz", "knockoff"])];
         let st = BattleState::new(ds, &rs, [&a, &b]).unwrap();
         let cancel = AtomicBool::new(false);
@@ -450,10 +629,21 @@ mod tests {
     fn doubles_joint_actions_and_cancel() {
         let ds = dataset();
         let rs = Ruleset::builtin_doubles();
-        let a = [set("incineroar", "intimidate", None, "careful", Stats::default(), &["fakeout", "knockoff", "flareblitz", "protect"]),
-                 set("garchomp", "roughskin", None, "jolly", Stats { atk: 32, spe: 32, ..Default::default() }, &["earthquake", "rockslide", "protect", "dragonclaw"])];
-        let b = [set("whimsicott", "prankster", None, "timid", Stats::default(), &["tailwind", "moonblast", "protect"]),
-                 set("kingambit", "defiant", None, "adamant", Stats::default(), &["kowtowcleave", "suckerpunch", "protect"])];
+        let a = [
+            set("incineroar", "intimidate", None, "careful", Stats::default(), &["fakeout", "knockoff", "flareblitz", "protect"]),
+            set(
+                "garchomp",
+                "roughskin",
+                None,
+                "jolly",
+                Stats { atk: 32, spe: 32, ..Default::default() },
+                &["earthquake", "rockslide", "protect", "dragonclaw"],
+            ),
+        ];
+        let b = [
+            set("whimsicott", "prankster", None, "timid", Stats::default(), &["tailwind", "moonblast", "protect"]),
+            set("kingambit", "defiant", None, "adamant", Stats::default(), &["kowtowcleave", "suckerpunch", "protect"]),
+        ];
         let st = BattleState::new(ds, &rs, [&a, &b]).unwrap();
         let ja = joint_actions(ds, &st, 0, 6);
         assert!(ja.len() > 10 && ja.iter().all(|x| x.len() == 2));

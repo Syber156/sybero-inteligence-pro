@@ -9,14 +9,19 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub fn now_ms() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Identificador único (tempo + contador + entropia do sistema).
 pub fn new_id(prefix: &str) -> String {
     let c = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let r: u64 = { use rand::RngCore; rand::rngs::OsRng.next_u64() };
+    let r: u64 = {
+        use rand::RngCore;
+        rand::rngs::OsRng.next_u64()
+    };
     format!("{prefix}-{:x}-{:x}-{:08x}", now_ms(), c, r as u32)
 }
 
@@ -34,7 +39,9 @@ impl TeamSnapshot {
         let sha = sha256_hex(serde_json::to_string(&sets).unwrap_or_default().as_bytes());
         TeamSnapshot { team_id, team_version, name: name.into(), sets, sha256: sha }
     }
-    pub fn verify(&self) -> bool { sha256_hex(serde_json::to_string(&self.sets).unwrap_or_default().as_bytes()) == self.sha256 }
+    pub fn verify(&self) -> bool {
+        sha256_hex(serde_json::to_string(&self.sets).unwrap_or_default().as_bytes()) == self.sha256
+    }
 }
 
 /// Informação observada de um Pokémon adversário (nunca inventada).
@@ -55,7 +62,9 @@ pub struct OpponentMon {
     #[serde(default)]
     pub active_slot: Option<usize>,
 }
-fn full() -> f32 { 100.0 }
+fn full() -> f32 {
+    100.0
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct ObservedField {
@@ -92,16 +101,35 @@ pub struct MyMonState {
     #[serde(default = "yes")]
     pub brought: bool,
 }
-fn yes() -> bool { true }
+fn yes() -> bool {
+    true
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct TurnRecord { pub turn: u32, pub at_ms: u64, pub my_actions: Vec<String>, pub opp_actions: Vec<String>, pub notes: Vec<String> }
+pub struct TurnRecord {
+    pub turn: u32,
+    pub at_ms: u64,
+    pub my_actions: Vec<String>,
+    pub opp_actions: Vec<String>,
+    pub notes: Vec<String>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct RecommendationRecord { pub turn: u32, pub at_ms: u64, pub best: String, pub alternatives: Vec<String>, pub followed: Option<bool> }
+pub struct RecommendationRecord {
+    pub turn: u32,
+    pub at_ms: u64,
+    pub best: String,
+    pub alternatives: Vec<String>,
+    pub followed: Option<bool>,
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum SessionStatus { Active, Finished, Archived, Recovered }
+pub enum SessionStatus {
+    Active,
+    Finished,
+    Archived,
+    Recovered,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Session {
@@ -124,41 +152,77 @@ pub struct Session {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum SessionError { NoSession, Stale { expected_epoch: u64, got_epoch: u64 }, Cancelled, Invalid(String) }
+pub enum SessionError {
+    NoSession,
+    Stale { expected_epoch: u64, got_epoch: u64 },
+    Cancelled,
+    Invalid(String),
+}
 
 impl std::fmt::Display for SessionError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
 }
 
 /// Bilhete entregue a tarefas assíncronas; só pode aplicar resultados na sessão/época de origem.
 #[derive(Debug, Clone)]
-pub struct Ticket { pub session_id: String, pub epoch: u64, pub cancel: Arc<AtomicBool> }
-
-impl Ticket {
-    pub fn cancelled(&self) -> bool { self.cancel.load(Ordering::Relaxed) }
+pub struct Ticket {
+    pub session_id: String,
+    pub epoch: u64,
+    pub cancel: Arc<AtomicBool>,
 }
 
-struct Inner { current: Option<Session>, epoch: u64, cancel: Arc<AtomicBool>, archived: Vec<Session> }
+impl Ticket {
+    pub fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+}
 
-pub struct SessionManager { inner: Mutex<Inner>, max_archived_in_memory: usize }
+struct Inner {
+    current: Option<Session>,
+    epoch: u64,
+    cancel: Arc<AtomicBool>,
+    archived: Vec<Session>,
+}
 
-impl Default for SessionManager { fn default() -> Self { Self::new() } }
+pub struct SessionManager {
+    inner: Mutex<Inner>,
+    max_archived_in_memory: usize,
+}
+
+impl Default for SessionManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl SessionManager {
     pub fn new() -> Self {
-        SessionManager { inner: Mutex::new(Inner { current: None, epoch: 0, cancel: Arc::new(AtomicBool::new(false)), archived: Vec::new() }), max_archived_in_memory: 8 }
+        SessionManager {
+            inner: Mutex::new(Inner { current: None, epoch: 0, cancel: Arc::new(AtomicBool::new(false)), archived: Vec::new() }),
+            max_archived_in_memory: 8,
+        }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> { self.inner.lock().unwrap_or_else(|p| p.into_inner()) }
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|p| p.into_inner())
+    }
 
     /// Inicia nova partida: arquiva a anterior, cancela tarefas, descarta caches e cria novo identificador.
     pub fn start(&self, ruleset: Ruleset, dataset_id: &str, dataset_sha: &str, team: TeamSnapshot) -> Result<(Session, Ticket), SessionError> {
-        if team.sets.is_empty() { return Err(SessionError::Invalid("time vazio".into())); }
-        if !team.verify() { return Err(SessionError::Invalid("snapshot do time corrompido".into())); }
+        if team.sets.is_empty() {
+            return Err(SessionError::Invalid("time vazio".into()));
+        }
+        if !team.verify() {
+            return Err(SessionError::Invalid("snapshot do time corrompido".into()));
+        }
         let mut g = self.lock();
         g.cancel.store(true, Ordering::SeqCst);
         if let Some(mut old) = g.current.take() {
-            if old.status == SessionStatus::Active { old.status = SessionStatus::Archived; }
+            if old.status == SessionStatus::Active {
+                old.status = SessionStatus::Archived;
+            }
             g.archived.push(old);
             let excess = g.archived.len().saturating_sub(self.max_archived_in_memory);
             g.archived.drain(..excess);
@@ -166,11 +230,34 @@ impl SessionManager {
         g.epoch += 1;
         g.cancel = Arc::new(AtomicBool::new(false));
         let n = ruleset.format.active_slots();
-        let mine = (0..team.sets.len()).map(|i| MyMonState { index: i, hp_pct: 100.0, status: None, boosts: Boosts::default(), active_slot: if i < n { Some(i) } else { None }, mega: false, brought: i < ruleset.pick.max(n) }).collect();
+        let mine = (0..team.sets.len())
+            .map(|i| MyMonState {
+                index: i,
+                hp_pct: 100.0,
+                status: None,
+                boosts: Boosts::default(),
+                active_slot: if i < n { Some(i) } else { None },
+                mega: false,
+                brought: i < ruleset.pick.max(n),
+            })
+            .collect();
         let s = Session {
-            id: new_id("ses"), created_ms: now_ms(), format: ruleset.format, ruleset, dataset_id: dataset_id.into(),
-            dataset_sha256: dataset_sha.into(), team, status: SessionStatus::Active, turn: 0, mine, opponent_preview: vec![],
-            opponent: vec![], field: ObservedField::default(), history: vec![], recommendations: vec![], result: None,
+            id: new_id("ses"),
+            created_ms: now_ms(),
+            format: ruleset.format,
+            ruleset,
+            dataset_id: dataset_id.into(),
+            dataset_sha256: dataset_sha.into(),
+            team,
+            status: SessionStatus::Active,
+            turn: 0,
+            mine,
+            opponent_preview: vec![],
+            opponent: vec![],
+            field: ObservedField::default(),
+            history: vec![],
+            recommendations: vec![],
+            result: None,
         };
         g.current = Some(s.clone());
         let t = Ticket { session_id: s.id.clone(), epoch: g.epoch, cancel: g.cancel.clone() };
@@ -181,7 +268,9 @@ impl SessionManager {
     pub fn recover(&self, mut s: Session) -> Ticket {
         let mut g = self.lock();
         g.cancel.store(true, Ordering::SeqCst);
-        if let Some(old) = g.current.take() { g.archived.push(old); }
+        if let Some(old) = g.current.take() {
+            g.archived.push(old);
+        }
         g.epoch += 1;
         g.cancel = Arc::new(AtomicBool::new(false));
         s.status = SessionStatus::Recovered;
@@ -190,8 +279,12 @@ impl SessionManager {
         t
     }
 
-    pub fn current(&self) -> Option<Session> { self.lock().current.clone() }
-    pub fn epoch(&self) -> u64 { self.lock().epoch }
+    pub fn current(&self) -> Option<Session> {
+        self.lock().current.clone()
+    }
+    pub fn epoch(&self) -> u64 {
+        self.lock().epoch
+    }
 
     pub fn ticket(&self) -> Result<Ticket, SessionError> {
         let g = self.lock();
@@ -210,7 +303,9 @@ impl SessionManager {
     pub fn update<F: FnOnce(&mut Session) -> Result<(), String>>(&self, f: F) -> Result<Session, SessionError> {
         let mut g = self.lock();
         let s = g.current.as_mut().ok_or(SessionError::NoSession)?;
-        if s.status == SessionStatus::Finished { return Err(SessionError::Invalid("sessão encerrada".into())); }
+        if s.status == SessionStatus::Finished {
+            return Err(SessionError::Invalid("sessão encerrada".into()));
+        }
         f(s).map_err(SessionError::Invalid)?;
         Ok(s.clone())
     }
@@ -218,10 +313,14 @@ impl SessionManager {
     /// Aplica um resultado assíncrono apenas se o bilhete ainda for válido.
     pub fn apply<F: FnOnce(&mut Session)>(&self, t: &Ticket, f: F) -> Result<(), SessionError> {
         let mut g = self.lock();
-        if t.cancelled() { return Err(SessionError::Cancelled); }
+        if t.cancelled() {
+            return Err(SessionError::Cancelled);
+        }
         let epoch = g.epoch;
         let s = g.current.as_mut().ok_or(SessionError::NoSession)?;
-        if s.id != t.session_id || epoch != t.epoch { return Err(SessionError::Stale { expected_epoch: epoch, got_epoch: t.epoch }); }
+        if s.id != t.session_id || epoch != t.epoch {
+            return Err(SessionError::Stale { expected_epoch: epoch, got_epoch: t.epoch });
+        }
         f(s);
         Ok(())
     }
@@ -235,7 +334,9 @@ impl SessionManager {
         Ok(s.clone())
     }
 
-    pub fn archived(&self) -> Vec<Session> { self.lock().archived.clone() }
+    pub fn archived(&self) -> Vec<Session> {
+        self.lock().archived.clone()
+    }
 }
 
 #[cfg(test)]
@@ -251,7 +352,11 @@ mod tests {
     fn new_session_isolates_and_rejects_stale() {
         let m = SessionManager::new();
         let (s1, t1) = m.start(Ruleset::builtin_singles(), "ds", "sha", team("a")).unwrap();
-        m.update(|s| { s.opponent.push(OpponentMon { species: "incineroar".into(), ..Default::default() }); Ok(()) }).unwrap();
+        m.update(|s| {
+            s.opponent.push(OpponentMon { species: "incineroar".into(), ..Default::default() });
+            Ok(())
+        })
+        .unwrap();
         let (s2, t2) = m.start(Ruleset::builtin_doubles(), "ds", "sha", team("b")).unwrap();
         assert_ne!(s1.id, s2.id);
         assert!(t1.cancelled(), "tarefas da sessão anterior canceladas");
@@ -282,11 +387,15 @@ mod tests {
             let m2 = m.clone();
             let t = t1.clone();
             handles.push(std::thread::spawn(move || {
-                if i == 4 { m2.start(Ruleset::builtin_singles(), "ds", "sha", team("b")).unwrap(); }
+                if i == 4 {
+                    m2.start(Ruleset::builtin_singles(), "ds", "sha", team("b")).unwrap();
+                }
                 let _ = m2.apply(&t, |s| s.turn += 1);
             }));
         }
-        for h in handles { h.join().unwrap(); }
+        for h in handles {
+            h.join().unwrap();
+        }
         let cur = m.current().unwrap();
         assert_eq!(cur.team.name, "b");
         assert_eq!(cur.turn, 0, "nenhum resultado antigo aplicado na nova sessão");

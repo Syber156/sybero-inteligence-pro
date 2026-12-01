@@ -6,7 +6,7 @@ authors.workspace = true
 license.workspace = true
 
 [lib]
-name = "sybero_core"
+name = "sybero_native"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [features]
@@ -15,4 +15,5 @@ jni = ["dep:jni"]
 
 [dependencies]
 sybero-core = { path = "../../core/sybero-core" }
+serde_json = "1"
 jni = { version = "0.21", optional = true, default-features = false }

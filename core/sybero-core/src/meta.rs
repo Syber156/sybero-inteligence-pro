@@ -52,34 +52,61 @@ pub struct MetaDataset {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Archetype { pub id: String, pub name: String, pub share: Option<f32>, pub core: Vec<String> }
+pub struct Archetype {
+    pub id: String,
+    pub name: String,
+    pub share: Option<f32>,
+    pub core: Vec<String>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct MetaIssue { pub species: String, pub problem: String }
+pub struct MetaIssue {
+    pub species: String,
+    pub problem: String,
+}
 
 impl MetaDataset {
     pub fn from_json(s: &str) -> Result<MetaDataset, String> {
         let mut m: MetaDataset = serde_json::from_str(s).map_err(|e| format!("meta inválido: {e}"))?;
-        m.pokemon = m.pokemon.into_iter().map(|(k, mut v)| {
-            v.moves.iter_mut().for_each(|x| x.0 = to_id(&x.0));
-            v.items.iter_mut().for_each(|x| x.0 = to_id(&x.0));
-            v.abilities.iter_mut().for_each(|x| x.0 = to_id(&x.0));
-            v.natures.iter_mut().for_each(|x| x.0 = to_id(&x.0));
-            (to_id(&k), v)
-        }).collect();
+        m.pokemon = m
+            .pokemon
+            .into_iter()
+            .map(|(k, mut v)| {
+                v.moves.iter_mut().for_each(|x| x.0 = to_id(&x.0));
+                v.items.iter_mut().for_each(|x| x.0 = to_id(&x.0));
+                v.abilities.iter_mut().for_each(|x| x.0 = to_id(&x.0));
+                v.natures.iter_mut().for_each(|x| x.0 = to_id(&x.0));
+                (to_id(&k), v)
+            })
+            .collect();
         Ok(m)
     }
-    pub fn entry(&self, species: &str) -> Option<&MetaEntry> { self.pokemon.get(&to_id(species)) }
+    pub fn entry(&self, species: &str) -> Option<&MetaEntry> {
+        self.pokemon.get(&to_id(species))
+    }
 
     /// Valida contra o dataset: espécies, golpes e itens precisam existir; frequências em [0, 1].
     pub fn validate(&self, ds: &Dataset) -> Vec<MetaIssue> {
         let mut out = Vec::new();
         for (sp, e) in &self.pokemon {
             let issue = |p: String| MetaIssue { species: sp.clone(), problem: p };
-            if ds.species(sp).is_none() { out.push(issue("espécie inexistente no dataset".into())); continue; }
-            if !(0.0..=1.0).contains(&e.usage) { out.push(issue(format!("uso fora de [0,1]: {}", e.usage))); }
-            for (m, _) in &e.moves { if !ds.can_learn(sp, m) { out.push(issue(format!("golpe ilegal/inexistente: {m}"))); } }
-            for (i, _) in &e.items { if ds.item(i).is_none() { out.push(issue(format!("item inexistente: {i}"))); } }
+            if ds.species(sp).is_none() {
+                out.push(issue("espécie inexistente no dataset".into()));
+                continue;
+            }
+            if !(0.0..=1.0).contains(&e.usage) {
+                out.push(issue(format!("uso fora de [0,1]: {}", e.usage)));
+            }
+            for (m, _) in &e.moves {
+                if !ds.can_learn(sp, m) {
+                    out.push(issue(format!("golpe ilegal/inexistente: {m}")));
+                }
+            }
+            for (i, _) in &e.items {
+                if ds.item(i).is_none() {
+                    out.push(issue(format!("item inexistente: {i}")));
+                }
+            }
         }
         out
     }
@@ -95,7 +122,9 @@ impl MetaDataset {
 
 /// Armazena metas por (formato, regulamento, período) sem misturá-los.
 #[derive(Debug, Default, Clone)]
-pub struct MetaStore { sets: Vec<MetaDataset> }
+pub struct MetaStore {
+    sets: Vec<MetaDataset>,
+}
 
 impl MetaStore {
     pub fn insert(&mut self, m: MetaDataset) {
@@ -105,7 +134,9 @@ impl MetaStore {
     pub fn get(&self, format: Format, regulation: &str) -> Option<&MetaDataset> {
         self.sets.iter().filter(|m| m.meta.format == format && m.meta.regulation == regulation).max_by(|a, b| a.meta.period.cmp(&b.meta.period))
     }
-    pub fn list(&self) -> Vec<&MetaInfo> { self.sets.iter().map(|m| &m.meta).collect() }
+    pub fn list(&self) -> Vec<&MetaInfo> {
+        self.sets.iter().map(|m| &m.meta).collect()
+    }
 }
 
 #[cfg(test)]

@@ -39,35 +39,54 @@ pub fn effective_speed(c: &SpeedCtx) -> u32 {
     }
     match c.item.as_deref() {
         Some("choicescarf") => mods.push(6144),
-        Some("ironball") | Some("machobrace") | Some("powerweight") | Some("powerbracer") | Some("powerbelt")
-        | Some("powerlens") | Some("powerband") | Some("poweranklet") => mods.push(2048),
+        Some("ironball") | Some("machobrace") | Some("powerweight") | Some("powerbracer") | Some("powerbelt") | Some("powerlens") | Some("powerband")
+        | Some("poweranklet") => mods.push(2048),
         _ => {}
     }
-    if c.tailwind { mods.push(8192); }
+    if c.tailwind {
+        mods.push(8192);
+    }
     let m = mods.iter().fold(4096u32, |a, x| ((a as u64 * *x as u64 + 2048) >> 12) as u32);
     s = crate::damage::modify(s, m);
-    if c.paralyzed && c.ability != "quickfeet" { s /= 2; }
+    if c.paralyzed && c.ability != "quickfeet" {
+        s /= 2;
+    }
     s.min(10000)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Actor { pub id: String, pub priority: i8, pub speed: u32 }
+pub struct Actor {
+    pub id: String,
+    pub priority: i8,
+    pub speed: u32,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct OrderEntry { pub id: String, pub priority: i8, pub speed: u32, pub position: usize, pub tie_group: Option<usize> }
+pub struct OrderEntry {
+    pub id: String,
+    pub priority: i8,
+    pub speed: u32,
+    pub position: usize,
+    pub tie_group: Option<usize>,
+}
 
 /// Ordena ações por prioridade e velocidade (invertida sob Trick Room). Empates recebem grupo comum.
 pub fn order(actors: &[Actor], trick_room: bool) -> Vec<OrderEntry> {
     let mut v: Vec<&Actor> = actors.iter().collect();
-    v.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| {
-        if trick_room { a.speed.cmp(&b.speed) } else { b.speed.cmp(&a.speed) }
-    }));
+    v.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| if trick_room { a.speed.cmp(&b.speed) } else { b.speed.cmp(&a.speed) }));
     let mut out: Vec<OrderEntry> = Vec::new();
     let mut group = 0usize;
     for (i, a) in v.iter().enumerate() {
         let tied_prev = i > 0 && v[i - 1].priority == a.priority && v[i - 1].speed == a.speed;
         let tied_next = i + 1 < v.len() && v[i + 1].priority == a.priority && v[i + 1].speed == a.speed;
-        let tie = if tied_prev { out[i - 1].tie_group } else if tied_next { group += 1; Some(group) } else { None };
+        let tie = if tied_prev {
+            out[i - 1].tie_group
+        } else if tied_next {
+            group += 1;
+            Some(group)
+        } else {
+            None
+        };
         out.push(OrderEntry { id: a.id.clone(), priority: a.priority, speed: a.speed, position: i, tie_group: tie });
     }
     out
@@ -75,18 +94,36 @@ pub fn order(actors: &[Actor], trick_room: bool) -> Vec<OrderEntry> {
 
 /// Probabilidade de `a` agir antes de `b`.
 pub fn p_first(a: &Actor, b: &Actor, trick_room: bool) -> f64 {
-    if a.priority != b.priority { return if a.priority > b.priority { 1.0 } else { 0.0 }; }
-    if a.speed == b.speed { return 0.5; }
+    if a.priority != b.priority {
+        return if a.priority > b.priority { 1.0 } else { 0.0 };
+    }
+    if a.speed == b.speed {
+        return 0.5;
+    }
     let faster = a.speed > b.speed;
-    if faster != trick_room { 1.0 } else { 0.0 }
+    if faster != trick_room {
+        1.0
+    } else {
+        0.0
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum RangeVerdict { AlwaysFaster, AlwaysSlower, Depends { tie_possible: bool } }
+pub enum RangeVerdict {
+    AlwaysFaster,
+    AlwaysSlower,
+    Depends { tie_possible: bool },
+}
 
 /// Compara uma velocidade conhecida com uma faixa desconhecida [lo, hi] do oponente.
 pub fn compare_range(mine: u32, lo: u32, hi: u32, trick_room: bool) -> RangeVerdict {
-    let (f, s) = if mine > hi { (true, false) } else if mine < lo { (false, true) } else { (false, false) };
+    let (f, s) = if mine > hi {
+        (true, false)
+    } else if mine < lo {
+        (false, true)
+    } else {
+        (false, false)
+    };
     match (f, s, trick_room) {
         (true, _, false) | (_, true, true) => RangeVerdict::AlwaysFaster,
         (true, _, true) | (_, true, false) => RangeVerdict::AlwaysSlower,
