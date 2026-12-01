@@ -266,7 +266,7 @@ impl Dataset {
 }
 
 /// Regulamento/ruleset extensível (JSON em shared/rulesets).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Ruleset {
     pub id: String,
     pub name: String,

@@ -1,9 +1,13 @@
 //! Sybero Inteligence Pro — motor compartilhado (Competitive Battle Analytics).
 //! Desenvolvido por Marcelo de Oliveira Lima
 
+pub mod ai;
 pub mod battle;
+pub mod belief;
 pub mod brand;
 pub mod damage;
 pub mod data;
+pub mod meta;
 pub mod model;
+pub mod session;
 pub mod speed;
