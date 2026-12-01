@@ -35,7 +35,9 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
-# OCR oficial (Windows.Media.Ocr via C++/WinRT).
+# OCR oficial (Windows.Media.Ocr via C++/WinRT). C++20: o C++/WinRT usa <coroutine> padrão
+# (as corrotinas experimentais de C++17 foram removidas do MSVC recente).
+set_property(TARGET ${BINARY_NAME} PROPERTY CXX_STANDARD 20)
 target_link_libraries(${BINARY_NAME} PRIVATE "windowsapp.lib")
 set_source_files_properties("ocr_channel.cpp" PROPERTIES COMPILE_OPTIONS "/permissive-;/bigobj")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
