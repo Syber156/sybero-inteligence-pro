@@ -13,6 +13,7 @@ import 'screens/inventory.dart';
 import 'screens/meta.dart';
 import 'screens/misc.dart';
 import 'screens/teams.dart';
+import 'screens/vision.dart';
 import 'theme/theme.dart';
 import 'theme/tokens.g.dart';
 
@@ -74,12 +75,12 @@ const _items = [
   _NavItem('nav.overview', Icons.space_dashboard_outlined), _NavItem('nav.battle', Icons.sports_esports_outlined), _NavItem('nav.builder', Icons.construction_outlined),
   _NavItem('nav.teams', Icons.groups_outlined), _NavItem('nav.inventory', Icons.inventory_2_outlined), _NavItem('nav.meta', Icons.query_stats_outlined),
   _NavItem('nav.calc', Icons.calculate_outlined), _NavItem('nav.sim', Icons.play_circle_outline), _NavItem('nav.training', Icons.school_outlined),
-  _NavItem('nav.history', Icons.history), _NavItem('nav.settings', Icons.settings_outlined),
+  _NavItem('nav.history', Icons.history), _NavItem('nav.vision', Icons.center_focus_strong_outlined), _NavItem('nav.settings', Icons.settings_outlined),
 ];
 
 Widget _screen(int i) => switch (i) {
       0 => const OverviewScreen(), 1 => const BattleScreen(), 2 => const BuilderScreen(), 3 => const TeamsScreen(), 4 => const InventoryScreen(),
-      5 => const MetaScreen(), 6 => const CalcScreen(), 7 => const SimulatorScreen(), 8 => const TrainingScreen(), 9 => const HistoryScreen(), _ => const SettingsScreen(),
+      5 => const MetaScreen(), 6 => const CalcScreen(), 7 => const SimulatorScreen(), 8 => const TrainingScreen(), 9 => const HistoryScreen(), 10 => const VisionScreen(), _ => const SettingsScreen(),
     };
 
 class Shell extends StatelessWidget {

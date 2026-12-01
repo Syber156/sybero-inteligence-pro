@@ -11,6 +11,7 @@ const Map<String, Map<String, String>> _s = {
   'nav.sim': {'pt': 'Simulador', 'en': 'Simulator'},
   'nav.training': {'pt': 'Treinamento', 'en': 'Training'},
   'nav.history': {'pt': 'Histórico', 'en': 'History'},
+  'nav.vision': {'pt': 'Visão', 'en': 'Vision'},
   'nav.settings': {'pt': 'Configurações', 'en': 'Settings'},
   'common.save': {'pt': 'Salvar', 'en': 'Save'},
   'common.cancel': {'pt': 'Cancelar', 'en': 'Cancel'},

@@ -269,8 +269,9 @@ pub fn read_hp_bar(f: &Frame, r: &Rect) -> Option<HpReading> {
     };
     let contiguity = if end == 0 { 1.0 } else { filled_in_prefix / end as f32 };
     let mut conf = contiguity * (1.0 - stray / cols.len() as f32).max(0.0) * if coherent || end == 0 { 1.0 } else { 0.6 };
-    if end == 0 && counts[0] as usize != cols.len() {
-        conf *= 0.5;
+    // Barra sem preenchimento é indistinguível de região mal calibrada: sempre exige confirmação.
+    if end == 0 {
+        conf = conf.min(0.4);
     }
     Some(HpReading { pct: (pct * 10.0).round() / 10.0, confidence: (conf * 100.0).round() / 100.0, color: if end == 0 { "empty".into() } else { color } })
 }
@@ -883,6 +884,7 @@ pub(crate) mod tests {
         }
         let empty = read_hp_bar(&synthetic(1280, 720, 0.0, [0, 0, 0], None), &bar_rect()).unwrap();
         assert_eq!(empty.pct, 0.0);
+        assert!(empty.confidence < CONFIRM_THRESHOLD, "HP 0% nunca é aplicado sem confirmação");
         // Incoerência cor × percentual reduz confiança
         let odd = read_hp_bar(&synthetic(1280, 720, 90.0, [220, 40, 40], None), &bar_rect()).unwrap();
         assert!(odd.confidence < 0.75);
