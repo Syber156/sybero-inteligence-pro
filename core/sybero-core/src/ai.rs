@@ -96,6 +96,18 @@ pub struct Recommendation {
     pub elapsed_ms: u64,
     pub complete: bool,
     pub disclaimer: String,
+    /// Todas as ações conjuntas avaliadas, da melhor para a pior (escala heurística).
+    #[serde(default)]
+    pub ranking: Vec<RankedAction>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RankedAction {
+    pub label: String,
+    pub actions: Vec<(Slot, Action)>,
+    pub robust: f64,
+    pub expected: f64,
+    pub worst: f64,
 }
 
 /// Avaliação heurística (0..1) do ponto de vista de `side`.
@@ -212,6 +224,11 @@ fn quick_value(ds: &Dataset, st: &BattleState, s: Slot, a: &Action) -> f64 {
 
 /// Ações conjuntas podadas para um lado.
 pub fn joint_actions(ds: &Dataset, st: &BattleState, side: usize, k: usize) -> Vec<Vec<(Slot, Action)>> {
+    joint_actions_with(ds, st, side, k, &[])
+}
+
+/// Como `joint_actions`, garantindo que ações específicas (ex.: a escolhida pelo jogador) não sejam podadas.
+pub fn joint_actions_with(ds: &Dataset, st: &BattleState, side: usize, k: usize, force: &[(Slot, Action)]) -> Vec<Vec<(Slot, Action)>> {
     let slots: Vec<Slot> = (0..st.sides[side].active.len()).map(|slot| Slot { side, slot }).filter(|s| st.mon(*s).is_some()).collect();
     if slots.is_empty() {
         return vec![vec![]];
@@ -226,6 +243,11 @@ pub fn joint_actions(ds: &Dataset, st: &BattleState, side: usize, k: usize) -> V
             if let Some(sw) = v.iter().find(|x| matches!(x.1, Action::Switch { .. })) {
                 if !keep.contains(&sw.1) {
                     keep.push(sw.1.clone());
+                }
+            }
+            for (fs, fa) in force {
+                if fs == s && !keep.contains(fa) && v.iter().any(|x| &x.1 == fa) {
+                    keep.push(fa.clone());
                 }
             }
             keep.into_iter().map(|a| (*s, a)).collect()
@@ -290,6 +312,8 @@ pub struct SearchInput<'a> {
     pub hidden_info: f32,
     pub unknowns: Vec<String>,
     pub seed: u64,
+    /// Ações que devem ser avaliadas mesmo se a poda as descartaria (revisão de replays).
+    pub force: Vec<(Slot, Action)>,
 }
 
 pub struct Cancelled;
@@ -300,7 +324,7 @@ pub fn recommend(input: &SearchInput, cancel: &AtomicBool, mut on_progress: impl
     let ds = input.ds;
     let base = &input.worlds.first().ok_or(Cancelled)?.0;
     let side = input.side;
-    let mine = joint_actions(ds, base, side, input.budget.top_k_per_slot);
+    let mine = joint_actions_with(ds, base, side, input.budget.top_k_per_slot, &input.force);
     let theirs = joint_actions(ds, base, 1 - side, input.budget.top_k_per_slot.min(8));
     let (ni, nj) = (mine.len(), theirs.len());
     let mut sum = vec![vec![0.0f64; nj]; ni];
@@ -474,6 +498,16 @@ fn build(
     resp.sort_by(|a, b| b.weight.partial_cmp(&a.weight).unwrap());
     resp.truncate(3);
     let risks = risks(ds, base, side);
+    let ranking = scored
+        .iter()
+        .map(|(i, e, w, r)| RankedAction {
+            label: mine[*i].iter().map(|(s, a)| action_label(ds, base, *s, a)).collect::<Vec<_>>().join(" + "),
+            actions: mine[*i].clone(),
+            robust: *r,
+            expected: *e,
+            worst: *w,
+        })
+        .collect();
     let search = (rounds as f32 / input.budget.max_rounds.max(1) as f32).min(1.0);
     let overall = (input.data_confidence * 0.4 + input.hidden_info * 0.35 + search * 0.25).clamp(0.0, 1.0);
     Recommendation {
@@ -488,6 +522,7 @@ fn build(
         elapsed_ms: elapsed,
         complete,
         disclaimer: "Estimativa baseada em simulação e hipóteses; não garante a melhor jogada.".into(),
+        ranking,
     }
 }
 
@@ -603,6 +638,7 @@ mod tests {
             hidden_info: 0.5,
             unknowns: vec![],
             seed: 42,
+            force: vec![],
         }
     }
 

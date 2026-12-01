@@ -112,6 +112,37 @@ pub struct TurnRecord {
     pub my_actions: Vec<String>,
     pub opp_actions: Vec<String>,
     pub notes: Vec<String>,
+    /// Escolhas estruturadas (permitem comparar com alternativas na revisão).
+    #[serde(default)]
+    pub my_choices: Vec<ChoiceSpec>,
+}
+
+/// Ação escolhida pelo jogador em um slot ativo.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct ChoiceSpec {
+    pub slot: usize,
+    /// "move" | "switch"
+    pub kind: String,
+    #[serde(default)]
+    pub move_id: Option<String>,
+    /// Alvo: lado (0 = próprio, 1 = adversário) e slot.
+    #[serde(default)]
+    pub target: Option<(usize, usize)>,
+    #[serde(default)]
+    pub switch_species: Option<String>,
+    #[serde(default)]
+    pub mega: bool,
+}
+
+/// Observações no momento da decisão (antes do turno). Nunca inclui informação revelada depois.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TurnSnapshot {
+    pub turn: u32,
+    pub mine: Vec<MyMonState>,
+    pub opponent: Vec<OpponentMon>,
+    pub opponent_preview: Vec<String>,
+    pub field: ObservedField,
+    pub record: TurnRecord,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -149,6 +180,8 @@ pub struct Session {
     pub history: Vec<TurnRecord>,
     pub recommendations: Vec<RecommendationRecord>,
     pub result: Option<String>,
+    #[serde(default)]
+    pub snapshots: Vec<TurnSnapshot>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -258,6 +291,7 @@ impl SessionManager {
             history: vec![],
             recommendations: vec![],
             result: None,
+            snapshots: vec![],
         };
         g.current = Some(s.clone());
         let t = Ticket { session_id: s.id.clone(), epoch: g.epoch, cancel: g.cancel.clone() };

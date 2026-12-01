@@ -22,6 +22,8 @@ const MIGRATIONS: &[&str] = &[
     // v2
     "CREATE TABLE meta_sets (id TEXT PRIMARY KEY, format TEXT NOT NULL, regulation TEXT NOT NULL, period TEXT NOT NULL, json TEXT NOT NULL, imported_ms INTEGER NOT NULL);
      CREATE UNIQUE INDEX idx_meta_key ON meta_sets(format, regulation, period);",
+    // v3 — revisões de replays (aprendizado separado do estado factual das partidas)
+    "CREATE TABLE reviews (session_id TEXT PRIMARY KEY, json TEXT NOT NULL, created_ms INTEGER NOT NULL);",
 ];
 
 pub const BACKUP_SCHEMA: u32 = 1;
@@ -325,7 +327,7 @@ impl Db {
         .collect()
     }
     pub fn delete_history_and_sessions(&self) -> R<()> {
-        self.conn.execute_batch("DELETE FROM history; DELETE FROM sessions;")?;
+        self.conn.execute_batch("DELETE FROM history; DELETE FROM sessions; DELETE FROM reviews;")?;
         Ok(())
     }
 
@@ -345,6 +347,22 @@ impl Db {
         let mut st = self.conn.prepare("SELECT id,name,quantity,kind FROM resources ORDER BY kind,name")?;
         let rows = st.query_map([], |r| Ok(Resource { id: r.get(0)?, name: r.get(1)?, quantity: r.get(2)?, kind: r.get(3)? }))?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    // ---- Replays ----
+    pub fn sessions_finished(&self) -> R<Vec<Session>> {
+        let mut st = self.conn.prepare("SELECT json FROM sessions WHERE status='Finished' ORDER BY created_ms")?;
+        let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        rows.into_iter().map(|j| Ok(serde_json::from_str(&j)?)).collect()
+    }
+    pub fn review_save(&self, session_id: &str, json: &str) -> R<()> {
+        self.conn.execute("INSERT OR REPLACE INTO reviews(session_id,json,created_ms) VALUES(?1,?2,?3)", params![session_id, json, now_ms() as i64])?;
+        Ok(())
+    }
+    pub fn reviews_all(&self) -> R<Vec<String>> {
+        let mut st = self.conn.prepare("SELECT json FROM reviews ORDER BY created_ms")?;
+        let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(rows)
     }
 
     // ---- Meta ----

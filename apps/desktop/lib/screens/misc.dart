@@ -8,6 +8,7 @@ import '../core/native.dart';
 import '../l10n/strings.dart';
 import '../theme/theme.dart';
 import '../theme/tokens.g.dart';
+import '../widgets/choice_dialog.dart';
 import '../widgets/common.dart';
 
 String _docs() { final d = Directory('${Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '.'}${Platform.pathSeparator}Documents'); return d.existsSync() ? d.path : '.'; }
@@ -118,37 +119,115 @@ class TrainingScreen extends StatefulWidget {
 
 class _TrainingScreenState extends State<TrainingScreen> {
   List<dynamic> hist = [];
-  Map<String, dynamic>? session, analysis;
+  String? sessionId;
+  Map<String, dynamic>? review, personal, grade;
+  List<dynamic> turns = [];
+  int? turnSel;
+  String? error;
+
   @override
-  void initState() { super.initState(); Native.call('history.list').then((h) => setState(() => hist = h as List)); }
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    hist = await Native.call('history.list') as List;
+    personal = Map<String, dynamic>.from(await Native.call('history.personal'));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _open(String id) async {
+    sessionId = id; review = null; grade = null; turnSel = null; error = null;
+    turns = await Native.call('replay.turns', {'session_id': id}) as List;
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final st = AppScope.of(context);
     return ListView(padding: const EdgeInsets.all(SySpace.s24), children: [
-      const PageHeader('Treinamento', subtitle: 'Revise partidas: decisões registradas, recomendações da época e reanálise com a informação disponível naquele momento.'),
-      Panel(title: 'Partidas', child: hist.isEmpty ? const EmptyState('Finalize partidas em Batalhas para revisá-las aqui.') : Column(children: [
-        for (final h in hist) if (h['session_id'] != null) ListTile(dense: true, title: Text('${h['result'] == 'win' ? 'Vitória' : 'Derrota'} · ${h['format']} · vs ${(h['opponents'] as List).map((x) => st.speciesName(x)).join(', ')}'),
-            subtitle: Text(DateTime.fromMillisecondsSinceEpoch(h['created_ms']).toString()),
-            onTap: () async { session = Map<String, dynamic>.from(await Native.call('session.load', {'id': h['session_id']})); analysis = null; setState(() {}); }),
+      const PageHeader('Treinamento', subtitle: 'Revisão turno a turno com a informação disponível em cada decisão, cenários de treino e evolução pessoal.'),
+      if (error != null) ...[Banner2.error(context, error!), const SizedBox(height: SySpace.s8)],
+      if (personal != null) _personal(st),
+      const SizedBox(height: SySpace.s12),
+      Panel(title: 'Partidas', child: hist.isEmpty ? const EmptyState('Finalize partidas em Batalhas (registrando os turnos) para revisá-las aqui.') : Column(children: [
+        for (final h in hist) if (h['session_id'] != null) ListTile(dense: true, selected: h['session_id'] == sessionId,
+            title: Text('${h['result'] == 'win' ? 'Vitória' : 'Derrota'} · ${h['format']} · vs ${(h['opponents'] as List).map((x) => st.speciesName(x)).join(', ')}'),
+            subtitle: Text(DateTime.fromMillisecondsSinceEpoch(h['created_ms']).toString().substring(0, 16)), onTap: () => _open(h['session_id'])),
       ])),
       const SizedBox(height: SySpace.s12),
-      if (session != null) Panel(title: 'Linha do tempo', actions: [
-        FilledButton(onPressed: () async { final r = await st.run('Reanalisando estado final', () async => await Native.call('analysis.snapshot', {'session': session, 'profile': st.profile})); if (r != null) setState(() => analysis = Map<String, dynamic>.from(r)); }, child: const Text('Reanalisar estado registrado')),
-      ], child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        for (final t in session!['history']) Text('T${t['turn']}: ${(t['my_actions'] as List).join('; ')} | ${(t['opp_actions'] as List).join('; ')}', style: mono(context)),
-        const SizedBox(height: SySpace.s8),
-        Text('Recomendações registradas', style: Theme.of(context).textTheme.titleSmall),
-        for (final r in session!['recommendations']) Text('T${r['turn']}: ${r['best']}${(r['alternatives'] as List).isNotEmpty ? '  (alt.: ${(r['alternatives'] as List).join(', ')})' : ''}', style: Theme.of(context).textTheme.bodySmall),
-        if ((session!['recommendations'] as List).isEmpty) Text('Nenhuma recomendação registrada nesta partida.', style: Theme.of(context).textTheme.bodySmall),
-        if (analysis != null) ...[
-          const SizedBox(height: SySpace.s8),
-          Text('Reanálise: ${analysis!['best']['label']}', style: Theme.of(context).textTheme.titleSmall),
-          for (final j in analysis!['best']['justification']) Text('· $j', style: Theme.of(context).textTheme.bodySmall),
-          Text('Usa apenas as observações registradas na sessão; nada revelado depois é tratado como conhecido.', style: Theme.of(context).textTheme.bodySmall),
-        ],
-      ])),
+      if (sessionId != null) Panel(title: 'Revisão da partida (${turns.length} turno(s) registrado(s))', actions: [
+        FilledButton(onPressed: turns.isEmpty ? null : () async {
+          final r = await st.run('Revisando partida', () async => await Native.call('replay.review', {'session_id': sessionId, 'profile': st.profile}));
+          if (r != null) { setState(() => review = Map<String, dynamic>.from(r)); _load(); }
+        }, child: const Text('Revisar decisões')),
+      ], child: turns.isEmpty ? const EmptyState('Esta partida não tem turnos registrados com ações estruturadas.') : review == null ? Text('Clique em "Revisar decisões". Cada turno é avaliado apenas com o que se sabia naquele momento.', style: Theme.of(context).textTheme.bodySmall) : _review()),
+      const SizedBox(height: SySpace.s12),
+      if (turns.isNotEmpty) _scenario(st),
     ]);
+  }
+
+  Widget _personal(AppState st) {
+    final p = personal!;
+    final mons = Map<String, dynamic>.from(p['by_my_pokemon']);
+    return Panel(title: 'Evolução competitiva · ${p['total']['wins']}/${p['total']['games']} vitórias', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final i in p['insights']) Text('• $i'),
+      const SizedBox(height: SySpace.s8),
+      if (mons.isNotEmpty) Wrap(spacing: SySpace.s16, runSpacing: SySpace.s4, children: [for (final e in mons.entries) Text('${e.key}: ${e.value['wins']}/${e.value['games']}', style: mono(context))]),
+      Text(p['note'], style: Theme.of(context).textTheme.bodySmall),
+    ]));
+  }
+
+  Widget _review() {
+    final r = review!;
+    final leads = r['leads'];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: SySpace.s16, children: [
+        KV('Decisões críticas', '${(r['critical_turns'] as List).length} (turnos ${(r['critical_turns'] as List).join(', ')})'),
+        KV('Arrependimento médio', r['avg_regret'] == null ? '—' : (r['avg_regret'] as num).toStringAsFixed(3)),
+        KV('Trocas', '${r['switch_decisions']} · arrependimento ${r['switch_avg_regret'] == null ? '—' : (r['switch_avg_regret'] as num).toStringAsFixed(3)}'),
+      ]),
+      if (leads != null) Text('Leads: escolhidos ${(leads['chosen'] as List).join(' + ')} (${leads['chosen_score']}) · sugeridos ${(leads['suggested'] as List).join(' + ')} (${leads['suggested_score']}) — ${leads['basis']}', style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: SySpace.s8),
+      DataTable(columnSpacing: 14, columns: const [DataColumn(label: Text('Turno')), DataColumn(label: Text('Tipo')), DataColumn(label: Text('Realizada')), DataColumn(label: Text('Posição')),
+        DataColumn(label: Text('Arrependimento')), DataColumn(label: Text('Melhor estimada'))], rows: [
+        for (final t in r['turns']) DataRow(cells: [
+          DataCell(Text('${t['turn']}', style: mono(context))), DataCell(Text(t['kind'])),
+          DataCell(SizedBox(width: 260, child: Text(t['chosen'] ?? (t['notes'] as List).join('; '), overflow: TextOverflow.ellipsis))),
+          DataCell(Text(t['rank'] == null ? '—' : '${t['rank']}/${t['candidates']}', style: mono(context))),
+          DataCell(SizedBox(width: 130, child: Row(children: [Expanded(child: Meter(((t['regret'] ?? 0) as num).toDouble() * 5, color: t['critical'] == true ? context.sy.danger : context.sy.primary)),
+            Text(' ${t['regret'] == null ? '—' : (t['regret'] as num).toStringAsFixed(3)}', style: mono(context, color: t['critical'] == true ? context.sy.dangerText : null))]))),
+          DataCell(SizedBox(width: 260, child: Text(t['best'], overflow: TextOverflow.ellipsis))),
+        ]),
+      ]),
+      const SizedBox(height: SySpace.s8),
+      Text('Condições de vitória (último estado registrado):', style: Theme.of(context).textTheme.titleSmall),
+      for (final w in r['win_conditions']) Text('• $w', style: Theme.of(context).textTheme.bodySmall),
+      Text(r['disclaimer'], style: Theme.of(context).textTheme.bodySmall),
+    ]);
+  }
+
+  Widget _scenario(AppState st) {
+    final t = turnSel == null ? null : turns.firstWhere((x) => x['turn'] == turnSel, orElse: () => null);
+    return Panel(title: 'Cenário de treino', child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: SySpace.s8, children: [for (final x in turns) ChoiceChip(label: Text('Turno ${x['turn']}'), selected: turnSel == x['turn'], onSelected: (_) => setState(() { turnSel = x['turn']; grade = null; }))]),
+      if (t != null) ...[
+        const SizedBox(height: SySpace.s8),
+        Text('Situação (somente o que era conhecido):', style: Theme.of(context).textTheme.titleSmall),
+        for (final o in t['situation']['opponent']) Text('Adversário: ${st.speciesName(o['species'])} ${(o['hp_pct'] as num).round()}%${o['active_slot'] != null ? ' (ativo)' : ''}${(o['revealed_moves'] as List).isEmpty ? '' : ' · ${(o['revealed_moves'] as List).map((m) => st.moveName(m)).join(', ')}'}', style: mono(context)),
+        for (final m in t['situation']['mine']) if (m['brought'] == true) Text('Seu: ${st.speciesName(t['situation']['team']['sets'][m['index']]['species'])} ${(m['hp_pct'] as num).round()}%${m['active_slot'] != null ? ' (ativo)' : ''}', style: mono(context)),
+        const SizedBox(height: SySpace.s8),
+        FilledButton(onPressed: () async {
+          final r = await pickChoices(context, Map<String, dynamic>.from(t['situation']), askOpponent: false, title: 'Qual seria sua jogada?');
+          if (r == null) return;
+          try { grade = Map<String, dynamic>.from(await Native.call('training.grade', {'session_id': sessionId, 'turn': turnSel, 'choices': r['choices']})); setState(() {}); }
+          catch (e) { setState(() => error = e.toString()); }
+        }, child: const Text('Escolher jogada e avaliar')),
+        if (grade != null) Padding(padding: const EdgeInsets.only(top: SySpace.s8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(grade!['rank'] == null ? 'Jogada não avaliada: ${(grade!['notes'] as List).join('; ')}' : 'Sua jogada ficou em ${grade!['rank']}º de ${grade!['candidates']} (arrependimento ${(grade!['regret'] as num).toStringAsFixed(3)})',
+              style: TextStyle(color: grade!['critical'] == true ? context.sy.dangerText : context.sy.success)),
+          Text('Na partida você fez: ${(t['recorded']['my_actions'] as List).join('; ')}', style: Theme.of(context).textTheme.bodySmall),
+          for (final a in grade!['alternatives']) Text('• ${a[0]} (${a[1]})', style: Theme.of(context).textTheme.bodySmall),
+        ])),
+      ],
+    ]));
   }
 }
 

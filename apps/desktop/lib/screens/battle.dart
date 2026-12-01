@@ -6,6 +6,7 @@ import '../core/app_state.dart';
 import '../core/native.dart';
 import '../theme/theme.dart';
 import '../theme/tokens.g.dart';
+import '../widgets/choice_dialog.dart';
 import '../widgets/common.dart';
 
 const _weathers = {'': 'Nenhum', 'Sun': 'Sol', 'Rain': 'Chuva', 'Sand': 'Areia', 'Snow': 'Neve'};
@@ -187,18 +188,19 @@ class _BattleScreenState extends State<BattleScreen> {
   }
 
   Widget _historyPanel(Map<String, dynamic> s) {
+    final st = AppScope.of(context);
     final hist = (s['history'] as List).cast<Map<String, dynamic>>();
-    final ctrl = TextEditingController();
-    return Panel(title: 'Histórico de turnos', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final h in hist.reversed.take(8)) Text('T${h['turn']}: ${(h['my_actions'] as List).join('; ')} | ${(h['opp_actions'] as List).join('; ')} ${(h['notes'] as List).join(' ')}', style: mono(context)),
-      Row(children: [
-        Expanded(child: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Registrar turno (minhas ações | ações adversárias)'))),
-        const SizedBox(width: SySpace.s8),
-        OutlinedButton(onPressed: () {
-          final parts = ctrl.text.split('|');
-          _update({'turn_record': {'turn': (s['turn'] as int) + 1, 'at_ms': 0, 'my_actions': [parts[0].trim()], 'opp_actions': [if (parts.length > 1) parts[1].trim()], 'notes': []}});
-        }, child: const Text('Registrar')),
-      ]),
+    return Panel(title: 'Histórico de turnos', actions: [
+      FilledButton(onPressed: () async {
+        // Registra as escolhas estruturadas ANTES de atualizar HP/campo: o motor guarda as observações do momento da decisão.
+        final r = await pickChoices(context, s);
+        if (r == null) return;
+        _update({'turn_record': {'turn': (s['turn'] as int) + 1, 'at_ms': 0, 'my_actions': [choicesLabel(st, s, r['choices'])],
+          'opp_actions': [if ((r['opp'] as String).isNotEmpty) r['opp']], 'notes': [], 'my_choices': r['choices']}});
+      }, child: const Text('Registrar turno')),
+    ], child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (hist.isEmpty) Text('Registre suas ações a cada turno (antes de atualizar o HP) para permitir a revisão no Treinamento.', style: Theme.of(context).textTheme.bodySmall),
+      for (final h in hist.reversed.take(8)) Text('T${h['turn']}: ${(h['my_actions'] as List).join('; ')}${(h['opp_actions'] as List).isEmpty ? '' : ' | adv.: ${(h['opp_actions'] as List).join('; ')}'}', style: mono(context)),
     ]));
   }
 

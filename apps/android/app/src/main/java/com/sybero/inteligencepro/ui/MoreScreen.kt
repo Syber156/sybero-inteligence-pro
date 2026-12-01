@@ -21,6 +21,7 @@ class MoreScreen(act: MainActivity) : Screen(act) {
             ("Calculadora de dano" to "Dano, distribuição e chance de KO") to { DamageScreen(act) },
             ("Visão" to "Capturas, gravações, OCR e captura autorizada") to { VisionScreen(act) },
             ("Meta atual" to "Dados importados de fontes autorizadas") to { MetaScreen(act) },
+            ("Treinamento" to "Revisão de decisões, cenários e evolução") to { TrainingScreen(act) },
             ("Histórico" to "Partidas e taxas observadas") to { HistoryScreen(act) },
             ("Configurações" to "Desempenho, conformidade e backup") to { SettingsScreen(act) },
         )

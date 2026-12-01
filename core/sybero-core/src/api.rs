@@ -373,6 +373,21 @@ impl Engine {
                 let sess = self
                     .sessions
                     .update(|ss| {
+                        // Registro do turno primeiro: o snapshot guarda as observações vigentes no momento da decisão.
+                        if let Some(x) = patch.get("turn_record") {
+                            let mut tr: TurnRecord = serde_json::from_value(x.clone()).map_err(|e| e.to_string())?;
+                            tr.at_ms = now_ms();
+                            ss.snapshots.push(crate::session::TurnSnapshot {
+                                turn: tr.turn,
+                                mine: ss.mine.clone(),
+                                opponent: ss.opponent.clone(),
+                                opponent_preview: ss.opponent_preview.clone(),
+                                field: ss.field.clone(),
+                                record: tr.clone(),
+                            });
+                            ss.turn = ss.turn.max(tr.turn);
+                            ss.history.push(tr);
+                        }
                         if let Some(x) = patch.get("mine") {
                             ss.mine = serde_json::from_value(x.clone()).map_err(|e| e.to_string())?;
                         }
@@ -385,12 +400,6 @@ impl Engine {
                         if let Some(x) = patch.get("field") {
                             ss.field = serde_json::from_value(x.clone()).map_err(|e| e.to_string())?;
                         }
-                        if let Some(x) = patch.get("turn_record") {
-                            let mut tr: TurnRecord = serde_json::from_value(x.clone()).map_err(|e| e.to_string())?;
-                            tr.at_ms = now_ms();
-                            ss.turn = ss.turn.max(tr.turn);
-                            ss.history.push(tr);
-                        }
                         if let Some(t) = patch.get("turn").and_then(|x| x.as_u64()) {
                             ss.turn = t as u32;
                         }
@@ -402,6 +411,60 @@ impl Engine {
                 json!(sess)
             }
             "session.recommend" => json!(self.recommend(v)?),
+            "replay.turns" => {
+                // Cenários de treino: cada turno registrado com as observações daquele momento.
+                let sess = self.db().session_get(&s(v, "session_id")?).map_err(e)?.ok_or("sessão não encontrada")?;
+                json!(sess
+                    .snapshots
+                    .iter()
+                    .map(|sn| json!({"turn": sn.turn, "situation": crate::replay::session_at(&sess, sn), "recorded": sn.record}))
+                    .collect::<Vec<_>>())
+            }
+            "replay.review" => {
+                let sess = self.db().session_get(&s(v, "session_id")?).map_err(e)?.ok_or("sessão não encontrada")?;
+                if sess.snapshots.is_empty() {
+                    return Err("Partida sem turnos registrados: registre as ações por turno durante a partida.".into());
+                }
+                let profile = match v.get("profile").and_then(|x| x.as_str()) {
+                    Some("performance") => Profile::Performance,
+                    Some("balanced") => Profile::Balanced,
+                    _ => Profile::UltraLite,
+                };
+                let meta_store = self.meta.read().unwrap();
+                let r = crate::replay::review(
+                    &ds,
+                    &sess,
+                    meta_store.get(sess.format, &ds.meta.regulation),
+                    profile,
+                    v.get("seed").and_then(|x| x.as_u64()).unwrap_or(7),
+                )?;
+                let j = serde_json::to_string(&r).map_err(|x| x.to_string())?;
+                self.db().review_save(&sess.id, &j).map_err(e)?;
+                json!(r)
+            }
+            "training.grade" => {
+                // O usuário escolhe uma ação para um turno passado; avaliada só com a informação daquele turno.
+                let sess = self.db().session_get(&s(v, "session_id")?).map_err(e)?.ok_or("sessão não encontrada")?;
+                let turn = v.get("turn").and_then(|x| x.as_u64()).ok_or("turn ausente")? as u32;
+                let snap = sess.snapshots.iter().find(|x| x.turn == turn).ok_or("turno não registrado")?;
+                let choices: Vec<crate::session::ChoiceSpec> = p(&v["choices"])?;
+                let meta_store = self.meta.read().unwrap();
+                json!(crate::replay::review_turn(
+                    &ds,
+                    &sess,
+                    snap,
+                    &choices,
+                    meta_store.get(sess.format, &ds.meta.regulation),
+                    &Budget::for_profile(Profile::UltraLite),
+                    11
+                )?)
+            }
+            "history.personal" => {
+                let sessions = self.db().sessions_finished().map_err(e)?;
+                let reviews: Vec<crate::replay::ReplayReview> =
+                    self.db().reviews_all().map_err(e)?.iter().filter_map(|j| serde_json::from_str(j).ok()).collect();
+                json!(crate::replay::personal_stats(&ds, &sessions, &reviews))
+            }
             "analysis.snapshot" => {
                 // Treinamento/replay: analisa um estado salvo sem alterar a sessão ativa.
                 let sess: Session = p(&v["session"])?;
@@ -426,6 +489,7 @@ impl Engine {
                 }
                 let n = budget.determinizations.max(1) as f32;
                 let input = SearchInput {
+                    force: vec![],
                     ds: &ds,
                     worlds,
                     side: 0,
@@ -453,6 +517,7 @@ impl Engine {
                 while st.winner.is_none() && st.field.turn < max_turns {
                     let mut c = if ai_side {
                         let input = SearchInput {
+                            force: vec![],
                             ds: &ds,
                             worlds: vec![(st.clone(), 1.0)],
                             side: 0,
@@ -578,6 +643,7 @@ impl Engine {
             unknowns.push("Sem dados de meta: hipóteses adversárias geradas por heurística".into());
         }
         let input = SearchInput {
+            force: vec![],
             ds: &ds,
             worlds,
             side: 0,
@@ -694,7 +760,21 @@ mod tests {
         let s2 = call(&e, "session.start", json!({"format": "singles", "members": [gar]}));
         assert_ne!(s2["id"], sess["id"]);
         assert!(s2["opponent"].as_array().unwrap().is_empty());
-        call(&e, "session.finish", json!({"result": "win"}));
+        call(&e, "session.update", json!({"opponent": [{"species": "incineroar", "active_slot": 0}], "opponent_preview": ["incineroar"]}));
+        call(
+            &e,
+            "session.update",
+            json!({"turn_record": {"turn": 1, "at_ms": 0, "my_actions": ["Garchomp: Earthquake"], "opp_actions": [], "notes": [],
+            "my_choices": [{"slot": 0, "kind": "move", "move_id": "earthquake"}]}}),
+        );
+        let fin = call(&e, "session.finish", json!({"result": "win"}));
+        let turns = call(&e, "replay.turns", json!({"session_id": fin["id"]}));
+        assert_eq!(turns.as_array().unwrap().len(), 1);
+        let rv = call(&e, "replay.review", json!({"session_id": fin["id"]}));
+        assert!(rv["turns"][0]["rank"].is_number(), "{rv}");
+        let g = call(&e, "training.grade", json!({"session_id": fin["id"], "turn": 1, "choices": [{"slot": 0, "kind": "move", "move_id": "protect"}]}));
+        assert!(g["regret"].is_number());
+        assert_eq!(call(&e, "history.personal", json!({}))["total"]["games"], 1);
         assert_eq!(call(&e, "history.list", json!({})).as_array().unwrap().len(), 1);
         let b = call(&e, "backup.export", json!({}));
         assert_eq!(b["schema"], 1);

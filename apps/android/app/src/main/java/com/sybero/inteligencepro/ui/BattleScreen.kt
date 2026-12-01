@@ -94,6 +94,14 @@ class BattleScreen(act: MainActivity) : Screen(act) {
         lastRec?.let { renderRec(recBox, it) }
         body.addView(pr)
 
+        body.addView(button("Registrar turno") {
+            // Antes de atualizar HP/campo: o motor guarda as observações do momento da decisão.
+            pickChoices(s, "Registrar turno") { choices, oppText ->
+                val rec = JSONObject().put("turn", s.optInt("turn") + 1).put("at_ms", 0).put("my_actions", JSONArray().put(choicesLabel(s, choices)))
+                    .put("opp_actions", if (oppText.isEmpty()) JSONArray() else JSONArray().put(oppText)).put("notes", JSONArray()).put("my_choices", choices)
+                update(body, JSONObject().put("turn_record", rec))
+            }
+        })
         body.addView(hbox().apply {
             addView(button("Vitória") { finish(body, "win") })
             addView(button("Derrota") { finish(body, "loss") })

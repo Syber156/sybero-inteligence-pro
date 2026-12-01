@@ -13,6 +13,7 @@ pub mod data;
 pub mod db;
 pub mod meta;
 pub mod model;
+pub mod replay;
 pub mod session;
 pub mod speed;
 pub mod team;
