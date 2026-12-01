@@ -1,0 +1,7 @@
+<!-- Sybero Inteligence Pro — logomarca. Desenvolvido por Marcelo de Oliveira Lima -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="2"/>
+  <path d="M46 16 H25 a7 7 0 0 0 -7 7 v1.5 a7 7 0 0 0 7 7 h14 a7 7 0 0 1 7 7 v1.5 a7 7 0 0 1 -7 7 H18"
+        fill="none" stroke="#2F81F7" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter"/>
+  <rect x="42" y="12.5" width="7" height="7" fill="#E6EDF3"/>
+</svg>

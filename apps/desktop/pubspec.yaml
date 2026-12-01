@@ -1,0 +1,30 @@
+# Sybero Inteligence Pro — Desktop Edition. Desenvolvido por Marcelo de Oliveira Lima
+name: sybero_inteligence_pro
+description: "Sybero Inteligence Pro — Desktop Edition. Competitive Battle Analytics."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono.ttf

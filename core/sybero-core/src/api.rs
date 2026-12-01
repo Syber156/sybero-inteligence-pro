@@ -13,7 +13,7 @@ use crate::model::*;
 use crate::session::{new_id, now_ms, RecommendationRecord, Session, SessionManager, TeamSnapshot, TurnRecord};
 use crate::speed::{self, SpeedCtx};
 use crate::team::{self, BuildRequest, Locks};
-use rand::{rngs::SmallRng, SeedableRng};
+use rand::{rngs::SmallRng, Rng, SeedableRng};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
@@ -168,10 +168,13 @@ impl Engine {
                 json!({"species": sp, "learnset": ds.learnset(&id)})
             }
             "data.move" => json!(ds.move_(&s(v, "id")?).ok_or("golpe não encontrado")?),
-            "data.moves" => {
-                let ids: Vec<String> = p(v.get("ids").unwrap_or(&Value::Null))?;
-                json!(ids.iter().filter_map(|i| ds.move_(i)).collect::<Vec<_>>())
-            }
+            "data.moves" => match v.get("ids") {
+                Some(x) if !x.is_null() => {
+                    let ids: Vec<String> = p(x)?;
+                    json!(ids.iter().filter_map(|i| ds.move_(i)).collect::<Vec<_>>())
+                }
+                _ => json!(ds.moves),
+            },
             "data.items" => json!(ds.items),
             "data.abilities" => json!(ds.abilities),
             "data.natures" => json!(ds.natures),
@@ -390,6 +393,50 @@ impl Engine {
                 json!(sess)
             }
             "session.recommend" => json!(self.recommend(v)?),
+            "analysis.snapshot" => {
+                // Treinamento/replay: analisa um estado salvo sem alterar a sessão ativa.
+                let sess: Session = p(&v["session"])?;
+                let profile = match v.get("profile").and_then(|x| x.as_str()) { Some("performance") => Profile::Performance, Some("balanced") => Profile::Balanced, _ => Profile::UltraLite };
+                let budget = Budget::for_profile(profile);
+                let seed = v.get("seed").and_then(|x| x.as_u64()).unwrap_or(1);
+                let mut rng = SmallRng::seed_from_u64(seed);
+                let meta_store = self.meta.read().unwrap();
+                let meta = meta_store.get(sess.format, &ds.meta.regulation);
+                let mut worlds = Vec::new();
+                let mut cert = 0.0;
+                let mut unknowns = Vec::new();
+                for _ in 0..budget.determinizations.max(1) {
+                    let d = belief::determinize(&ds, &sess, meta, &mut rng)?;
+                    cert += d.certainty; unknowns = d.unknowns; worlds.push((d.state, 1.0));
+                }
+                let n = budget.determinizations.max(1) as f32;
+                let input = SearchInput { ds: &ds, worlds, side: 0, budget, data_confidence: if ds.meta.validation == "verified" { 1.0 } else { 0.7 }, hidden_info: cert / n, unknowns, seed };
+                let cancel = std::sync::atomic::AtomicBool::new(false);
+                json!(ai::recommend(&input, &cancel, |_| {}).map_err(|_| "cancelado".to_string())?)
+            }
+            "sim.battle" => {
+                // Simulação completa entre dois times com política gulosa ou IA (treinamento).
+                let rs = Ruleset::builtin(fmt_of(v));
+                let a: Vec<PokemonSet> = p(&v["team_a"])?;
+                let b: Vec<PokemonSet> = p(&v["team_b"])?;
+                let seed = v.get("seed").and_then(|x| x.as_u64()).unwrap_or(1);
+                let max_turns = v.get("max_turns").and_then(|x| x.as_u64()).unwrap_or(60) as u32;
+                let ai_side = v.get("ai_side_a").and_then(|x| x.as_bool()).unwrap_or(false);
+                let pick = rs.pick.min(a.len()).min(b.len()).max(1);
+                let mut st = crate::battle::BattleState::new(&ds, &rs, [&a[..pick.min(a.len())], &b[..pick.min(b.len())]])?;
+                st.log_enabled = true;
+                let mut rng = SmallRng::seed_from_u64(seed);
+                while st.winner.is_none() && st.field.turn < max_turns {
+                    let mut c = if ai_side {
+                        let input = SearchInput { ds: &ds, worlds: vec![(st.clone(), 1.0)], side: 0, budget: Budget::for_profile(Profile::UltraLite), data_confidence: 0.7, hidden_info: 1.0, unknowns: vec![], seed: rng.gen() };
+                        let cancel = std::sync::atomic::AtomicBool::new(false);
+                        ai::recommend(&input, &cancel, |_| {}).map(|r| r.best.actions).unwrap_or_default()
+                    } else { ai::greedy_policy(&ds, &st, 0, &mut rng) };
+                    c.extend(ai::greedy_policy(&ds, &st, 1, &mut rng));
+                    st.step(&ds, &c, &mut rng);
+                }
+                json!({"winner": st.winner, "turns": st.field.turn, "log": st.log, "final": {"a": st.sides[0].team.iter().map(|m| (m.species.clone(), m.hp, m.max_hp)).collect::<Vec<_>>(), "b": st.sides[1].team.iter().map(|m| (m.species.clone(), m.hp, m.max_hp)).collect::<Vec<_>>()}})
+            }
             "session.progress" => self.progress.lock().unwrap().as_ref().map(|x| serde_json::from_str(x).unwrap_or(Value::Null)).unwrap_or(Value::Null),
             "session.cancel" => {
                 self.sessions.cancel_running();
@@ -615,8 +662,14 @@ mod tests {
         assert_eq!(call(&e, "history.list", json!({})).as_array().unwrap().len(), 1);
         let b = call(&e, "backup.export", json!({}));
         assert_eq!(b["schema"], 1);
+        assert!(call(&e, "inventory.list", json!({"filter": {"limit": 10}})).is_array(), "filtro parcial aceito");
         let meta = call(&e, "meta.top", json!({"format": "doubles"}));
         assert_eq!(meta["available"], false);
+        let sim = call(&e, "sim.battle", json!({"format": "singles", "team_a": [gar], "team_b": [inc], "seed": 3}));
+        assert!(sim["turns"].as_u64().unwrap() >= 1 && !sim["log"].as_array().unwrap().is_empty());
+        let snap = call(&e, "session.load", json!({"id": sess["id"]}));
+        let an = call(&e, "analysis.snapshot", json!({"session": snap, "seed": 2}));
+        assert!(an["best"]["label"].is_string());
         let bad: Value = serde_json::from_str(&e.handle("{nope")).unwrap();
         assert_eq!(bad["ok"], false);
         let unk: Value = serde_json::from_str(&e.handle(r#"{"method":"x.y"}"#)).unwrap();

@@ -1,0 +1,13 @@
+include: package:flutter_lints/flutter.yaml
+analyzer:
+  errors:
+    # material.dart segue suportado nesta versão do SDK; migração para material_ui quando estável.
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - windows/**
+    - linux/**
+linter:
+  rules:
+    prefer_const_constructors: true
+    avoid_print: true

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GERADO por scripts/gen_tokens.py -->
+<resources>
+    <string name="brand_name" translatable="false">Sybero Inteligence Pro</string>
+    <string name="brand_desktop_edition" translatable="false">Sybero Inteligence Pro — Desktop Edition</string>
+    <string name="brand_mobile_edition" translatable="false">Sybero Inteligence Pro — Mobile Edition</string>
+    <string name="brand_slogan" translatable="false">Competitive Battle Analytics</string>
+    <string name="brand_repository" translatable="false">sybero-inteligence-pro</string>
+    <string name="brand_windows_executable" translatable="false">SyberoInteligencePro.exe</string>
+    <string name="brand_windows_installer" translatable="false">SyberoInteligencePro-Setup.exe</string>
+    <string name="brand_android_apk" translatable="false">SyberoInteligencePro.apk</string>
+    <string name="brand_android_application_id" translatable="false">com.sybero.inteligencepro</string>
+    <string name="brand_author" translatable="false">Marcelo de Oliveira Lima</string>
+    <string name="brand_author_signature" translatable="false">Desenvolvido por Marcelo de Oliveira Lima</string>
+    <string name="brand_version" translatable="false">0.1.0</string>
+</resources>

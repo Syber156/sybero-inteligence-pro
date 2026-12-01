@@ -112,6 +112,7 @@ pub struct Backup {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct InventoryFilter {
     pub text: Option<String>,
     pub species: Option<String>,

@@ -254,6 +254,9 @@ pub fn joint_actions(ds: &Dataset, st: &BattleState, side: usize, k: usize) -> V
     out
 }
 
+/// Política gulosa pública (simulador/treino).
+pub fn greedy_policy(ds: &Dataset, st: &BattleState, side: usize, rng: &mut SmallRng) -> Vec<(Slot, Action)> { greedy(ds, st, side, rng) }
+
 /// Política gulosa para rollouts: maior valor imediato.
 fn greedy(ds: &Dataset, st: &BattleState, side: usize, rng: &mut SmallRng) -> Vec<(Slot, Action)> {
     let mut v = Vec::new();
@@ -432,7 +435,7 @@ fn build(
                 just.push(format!("{} → {}: dano não modelado", d.mv, d.target));
                 continue;
             }
-            let ko = d.ko_chance.map(|k| format!(", chance de KO {:.0}%", k * 100.0)).unwrap_or_default();
+            let ko = d.ko_chance.map(|k| format!(", chance de KO {:.0}%", (k * 100.0).max(0.0))).unwrap_or_default();
             just.push(format!("{} em {}: {:.0}–{:.0}%{ko}", d.mv, d.target, d.min_pct, d.max_pct));
         }
         for (n, p) in &mfp {

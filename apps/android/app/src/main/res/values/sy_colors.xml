@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GERADO por scripts/gen_tokens.py — não editar. Desenvolvido por Marcelo de Oliveira Lima -->
+<resources>
+    <color name="sy_background">#F6F8FA</color>
+    <color name="sy_surface">#FFFFFF</color>
+    <color name="sy_elevated">#EAEFF4</color>
+    <color name="sy_border">#D0D7DE</color>
+    <color name="sy_primary">#0969DA</color>
+    <color name="sy_on_primary">#FFFFFF</color>
+    <color name="sy_primary_text">#0550AE</color>
+    <color name="sy_success">#1A7F37</color>
+    <color name="sy_warning">#9A6700</color>
+    <color name="sy_danger">#CF222E</color>
+    <color name="sy_danger_text">#A40E26</color>
+    <color name="sy_text_primary">#1F2328</color>
+    <color name="sy_text_secondary">#59636E</color>
+</resources>

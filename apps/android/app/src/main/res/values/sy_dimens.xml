@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GERADO por scripts/gen_tokens.py -->
+<resources>
+    <dimen name="sy_space_4">4dp</dimen>
+    <dimen name="sy_space_8">8dp</dimen>
+    <dimen name="sy_space_12">12dp</dimen>
+    <dimen name="sy_space_16">16dp</dimen>
+    <dimen name="sy_space_24">24dp</dimen>
+    <dimen name="sy_space_32">32dp</dimen>
+    <dimen name="sy_radius_xs">4dp</dimen>
+    <dimen name="sy_radius_sm">6dp</dimen>
+    <dimen name="sy_radius_md">8dp</dimen>
+    <dimen name="sy_radius_lg">12dp</dimen>
+    <dimen name="sy_text_title">24sp</dimen>
+    <dimen name="sy_text_section">18sp</dimen>
+    <dimen name="sy_text_subtitle">15sp</dimen>
+    <dimen name="sy_text_body">14sp</dimen>
+    <dimen name="sy_text_secondary">12sp</dimen>
+    <dimen name="sy_touch">48dp</dimen>
+    <dimen name="sy_border">1dp</dimen>
+</resources>

@@ -1,0 +1,6 @@
+<!-- Sybero Inteligence Pro — logomarca monocromática. Desenvolvido por Marcelo de Oliveira Lima -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">
+  <path d="M46 16 H25 a7 7 0 0 0 -7 7 v1.5 a7 7 0 0 0 7 7 h14 a7 7 0 0 1 7 7 v1.5 a7 7 0 0 1 -7 7 H18"
+        fill="none" stroke="currentColor" stroke-width="7"/>
+  <rect x="42" y="12.5" width="7" height="7" fill="currentColor"/>
+</svg>
