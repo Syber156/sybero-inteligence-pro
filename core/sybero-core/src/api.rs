@@ -19,6 +19,9 @@ use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, RwLock};
 
+#[path = "api_vision.rs"]
+mod vision_api;
+
 pub const EMBEDDED_DATASET: &[u8] = include_bytes!("../../../data/champions/dataset.json");
 
 pub type ProgressFn = Box<dyn Fn(&str) + Send + Sync>;
@@ -31,6 +34,9 @@ pub struct Engine {
     progress: Mutex<Option<String>>,
     progress_cb: RwLock<Option<ProgressFn>>,
     profile: RwLock<Profile>,
+    last_frame: Mutex<Option<crate::vision::Frame>>,
+    vision_lib: Mutex<Option<crate::vision::TemplateLibrary>>,
+    vision_seq: Mutex<Option<crate::vision::SequenceAnalyzer>>,
 }
 
 #[derive(Deserialize)]
@@ -91,6 +97,9 @@ impl Engine {
             meta: RwLock::new(store),
             progress: Mutex::new(None),
             progress_cb: RwLock::new(None),
+            last_frame: Mutex::new(None),
+            vision_lib: Mutex::new(None),
+            vision_seq: Mutex::new(None),
             profile: RwLock::new(profile),
         };
         // Recuperação de sessão após encerramento inesperado
@@ -533,6 +542,7 @@ impl Engine {
                     None => json!({"available": false, "message": "Nenhum dado de meta importado para este formato/regulamento."}),
                 }
             }
+            _ if m.starts_with("vision.") => return self.vision_dispatch(m, v),
             _ => return Err(format!("método desconhecido: {m}")),
         })
     }

@@ -16,3 +16,4 @@ pub mod model;
 pub mod session;
 pub mod speed;
 pub mod team;
+pub mod vision;

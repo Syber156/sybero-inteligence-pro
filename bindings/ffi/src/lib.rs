@@ -35,6 +35,38 @@ pub fn call(request: &str) -> String {
     }
 }
 
+/// Analisa frame RGBA (captura ao vivo autorizada ou imagem decodificada pela plataforma).
+pub fn vision_rgba(data: &[u8], w: u32, h: u32, stride: u32, params: &str, live: bool) -> String {
+    let Some(e) = engine() else { return r#"{"ok":false,"error":"motor não inicializado"}"#.into() };
+    let p: serde_json::Value = serde_json::from_str(params).unwrap_or(serde_json::Value::Null);
+    let r = sybero_core::vision::Frame::from_rgba(w, h, stride, data).and_then(|f| e.vision_frame(f, &p, live));
+    envelope(r)
+}
+
+/// Analisa imagem codificada (PNG/JPEG) em memória (ex.: arquivo escolhido via SAF no Android).
+pub fn vision_image(bytes: &[u8], params: &str) -> String {
+    let Some(e) = engine() else { return r#"{"ok":false,"error":"motor não inicializado"}"#.into() };
+    let p: serde_json::Value = serde_json::from_str(params).unwrap_or(serde_json::Value::Null);
+    envelope(sybero_core::vision::Frame::decode(bytes).and_then(|f| e.vision_frame(f, &p, false)))
+}
+
+fn envelope(r: Result<serde_json::Value, String>) -> String {
+    match r {
+        Ok(v) => serde_json::json!({"ok": true, "result": v}).to_string(),
+        Err(e) => serde_json::json!({"ok": false, "error": e}).to_string(),
+    }
+}
+
+/// # Safety
+/// `data` deve apontar para `len` bytes válidos; `params` string C UTF-8. Liberar retorno com `sybero_free`.
+#[no_mangle]
+pub unsafe extern "C" fn sybero_vision_image(data: *const u8, len: usize, params: *const c_char) -> *mut c_char {
+    if data.is_null() {
+        return out(r#"{"ok":false,"error":"buffer nulo"}"#.into());
+    }
+    out(vision_image(std::slice::from_raw_parts(data, len), &cstr(params).unwrap_or_default()))
+}
+
 unsafe fn cstr(p: *const c_char) -> Option<String> {
     if p.is_null() {
         return None;
@@ -101,6 +133,41 @@ mod android {
             Err(_) => return ret(&mut env, r#"{"ok":false,"error":"jni"}"#.into()),
         };
         let o = super::call(&r);
+        ret(&mut env, o)
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_sybero_inteligencepro_core_NativeCore_analyzeImage(
+        mut env: JNIEnv,
+        _c: JClass,
+        bytes: jni::objects::JByteArray,
+        params: JString,
+    ) -> jstring {
+        let data = env.convert_byte_array(&bytes).unwrap_or_default();
+        let p: String = env.get_string(&params).map(|s| s.into()).unwrap_or_default();
+        let o = super::vision_image(&data, &p);
+        ret(&mut env, o)
+    }
+
+    /// Frame da captura (MediaProjection/ImageReader), via ByteBuffer direto sem cópia extra.
+    #[no_mangle]
+    pub extern "system" fn Java_com_sybero_inteligencepro_core_NativeCore_analyzeRgba(
+        mut env: JNIEnv,
+        _c: JClass,
+        buf: jni::objects::JByteBuffer,
+        w: jni::sys::jint,
+        h: jni::sys::jint,
+        stride: jni::sys::jint,
+        params: JString,
+    ) -> jstring {
+        let p: String = env.get_string(&params).map(|s| s.into()).unwrap_or_default();
+        let (ptr, cap) = match (env.get_direct_buffer_address(&buf), env.get_direct_buffer_capacity(&buf)) {
+            (Ok(a), Ok(c)) => (a, c),
+            _ => return ret(&mut env, r#"{"ok":false,"error":"buffer não direto"}"#.into()),
+        };
+        // SAFETY: buffer direto válido durante a chamada JNI.
+        let data = unsafe { std::slice::from_raw_parts(ptr, cap) };
+        let o = super::vision_rgba(data, w as u32, h as u32, stride as u32, &p, true);
         ret(&mut env, o)
     }
 
