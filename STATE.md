@@ -1,5 +1,5 @@
 # STATE — Sybero Inteligence Pro
-Atualizado: 2026-12-01 · Fases 1–9 implementadas; 10 parcial (APK gerado; .exe pendente de GitHub Actions).
+Atualizado: 2026-12-01 · Fases 1–9 implementadas; 10 parcial. Builds Release Windows (.exe, instalador, portátil) e Android (APK) gerados.
 
 ## Concluído e validado
 | Área | Arquivos | Validação |
@@ -22,13 +22,14 @@ Atualizado: 2026-12-01 · Fases 1–9 implementadas; 10 parcial (APK gerado; .ex
 | Visão Android: imagem (SAF), gravação (MediaMetadataRetriever), OCR ML Kit, captura MediaProjection em FGS com bloqueio de conformidade e de aparelho fraco | `VisionScreen.kt`, `CaptureService.kt` | sintaxe Kotlin verificada com compilador do Gradle; sem SDK para compilar |
 | Fase 9: replay sem vazamento de informação futura, arrependimento/decisões críticas, leads, condições de vitória, cenários de treino, estatísticas pessoais | `replay.rs`, `api.rs`, `db.rs` (migration v3), `apps/desktop/lib/widgets/choice_dialog.dart`, `screens/misc.dart`, `TrainingScreen.kt` | 3 testes de replay + e2e API |
 | **APK Android release** (assinado, R8, ABIs arm64/armv7/x86_64 + universal) | `dist/*.apk`, `apps/android` | Kotlin compilado via Gradle; JNI 5/5 símbolos conferidos; arm64 5,9 MB, universal 15,8 MB; permissões de rede removidas. Não executado em aparelho/emulador (sem KVM) |
-| CI (motor, Windows+instalador, Android+APK, release por tag) | `.github/workflows/ci.yml`, `scripts/build_*`, `apps/desktop/installer/*.iss` | não executado aqui |
+| CI (motor, Windows+instalador, Android+APK, release por tag) | `.github/workflows/ci.yml`, `scripts/build_*`, `apps/desktop/installer/*.iss` | GitHub Actions run 46706927886: todos os jobs OK; artefatos `SyberoInteligencePro-Windows` (exe + Setup + ZIP, 27,5 MB) e `SyberoInteligencePro-Android` (APKs sem assinatura — sem secrets de keystore) |
 
 Testes: `cargo test --workspace` → 52 ok (+1 benchmark `--ignored`); clippy `-D warnings` limpo; fmt aplicado.
 
 ## Bloqueios reais
 - Android: SDK/NDK instalados (licença aceita pelo usuário); APK gerado aqui. Chave de assinatura local em `apps/android/keystore/` + `key.properties` (fora do git) — usuário deve guardá-la ou substituí-la pela própria antes de publicar.
-- GitHub não conectado à sessão → workflow Windows não executado.
+- Repositório: github.com/Syber156/sybero-inteligence-pro (público). APKs do CI saem sem assinatura até configurar os secrets `SYBERO_KEYSTORE_B64/PASSWORD/KEY_ALIAS/KEY_PASSWORD`.
+- .exe não executado em Windows real por mim; OCR C++/WinRT compilou mas não foi exercitado.
 - Windows: sem runner Windows aqui → `.exe`/instalador só no CI (`desktop-windows`).
 - Metas de APK <40 MB / RAM <100 MB não medidas (estimativa: lib nativa ~5 MB/ABI; dataset embutido 0,8 MB).
 
@@ -39,4 +40,4 @@ Testes: `cargo test --workspace` → 52 ok (+1 benchmark `--ignored`); clippy `-
 5. Fase 10: benchmarks em aparelho de 2 GB, auditoria de licenças (`cargo deny`), tela de edição de recursos do inventário.
 
 ## Próxima tarefa
-Conectar GitHub, enviar o repositório e rodar o workflow `desktop-windows` para gerar `SyberoInteligencePro.exe`/`SyberoInteligencePro-Setup.exe`; testar o APK em aparelho real; Fase 10 (benchmarks em aparelho de 2 GB, auditoria de licenças).
+Testar .exe e APK em hardware real e corrigir o que surgir; configurar secrets de assinatura no GitHub; Fase 10 (benchmarks em aparelho de 2 GB, auditoria de licenças, release por tag).
