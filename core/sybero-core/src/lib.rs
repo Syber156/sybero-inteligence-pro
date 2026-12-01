@@ -11,3 +11,4 @@ pub mod meta;
 pub mod model;
 pub mod session;
 pub mod speed;
+pub mod team;
