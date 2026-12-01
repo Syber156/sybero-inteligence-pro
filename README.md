@@ -34,7 +34,7 @@ Android (Android SDK + NDK, JDK 17, cargo-ndk):
 ./scripts/build_android.sh
 ```
 
-Assinatura Android: crie `apps/android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) ou defina `SYBERO_KEYSTORE*` no CI. Nunca versione chaves.
+Assinatura Android: o APK em `dist/` foi assinado com uma chave local gerada neste ambiente (`apps/android/keystore/`, fora do git). Guarde-a para poder atualizar o app instalado, ou substitua pela sua. Para usar a sua chave, crie `apps/android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) ou defina `SYBERO_KEYSTORE*` no CI. Nunca versione chaves.
 
 Atualizar dados de referência:
 ```bash

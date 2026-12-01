@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sybero Inteligence Pro — Mobile Edition. Desenvolvido por Marcelo de Oliveira Lima -->
 <!-- Permissões mínimas: nenhuma permissão de rede, armazenamento amplo ou telemetria. Backup via Storage Access Framework. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Somente para captura ao vivo autorizada pelo usuário (MediaProjection com consentimento do sistema). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Sem acesso à rede: remove permissões herdadas de bibliotecas (evita envio de registros/telemetria). -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:allowBackup="false"

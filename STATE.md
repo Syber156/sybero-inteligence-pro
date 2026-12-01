@@ -1,5 +1,5 @@
 # STATE — Sybero Inteligence Pro
-Atualizado: 2026-12-01 · Fases 1–8 implementadas; 9 parcial; 10 parcial.
+Atualizado: 2026-12-01 · Fases 1–9 implementadas; 10 parcial (APK gerado; .exe pendente de GitHub Actions).
 
 ## Concluído e validado
 | Área | Arquivos | Validação |
@@ -20,12 +20,15 @@ Atualizado: 2026-12-01 · Fases 1–8 implementadas; 9 parcial; 10 parcial.
 | Visão: motor (HP, hashes, mudança, templates, texto, patch de sessão) + API + FFI/JNI | `vision.rs`, `api_vision.rs`, `shared/vision/` | 8 testes (fixtures sintéticas); falso positivo "HP 0% com 100%" encontrado no teste de UI e corrigido |
 | Visão Desktop: importação, calibração por arraste, correção/ensino, pasta de frames, vídeo (ffmpeg), pasta monitorada, OCR Windows | `apps/desktop/lib/screens/vision.dart`, `windows/runner/ocr_channel.*` | Linux: análise real em Xvfb (62,2% para barra 62%); OCR C++ só compila no CI |
 | Visão Android: imagem (SAF), gravação (MediaMetadataRetriever), OCR ML Kit, captura MediaProjection em FGS com bloqueio de conformidade e de aparelho fraco | `VisionScreen.kt`, `CaptureService.kt` | sintaxe Kotlin verificada com compilador do Gradle; sem SDK para compilar |
+| Fase 9: replay sem vazamento de informação futura, arrependimento/decisões críticas, leads, condições de vitória, cenários de treino, estatísticas pessoais | `replay.rs`, `api.rs`, `db.rs` (migration v3), `apps/desktop/lib/widgets/choice_dialog.dart`, `screens/misc.dart`, `TrainingScreen.kt` | 3 testes de replay + e2e API |
+| **APK Android release** (assinado, R8, ABIs arm64/armv7/x86_64 + universal) | `dist/*.apk`, `apps/android` | Kotlin compilado via Gradle; JNI 5/5 símbolos conferidos; arm64 5,9 MB, universal 15,8 MB; permissões de rede removidas. Não executado em aparelho/emulador (sem KVM) |
 | CI (motor, Windows+instalador, Android+APK, release por tag) | `.github/workflows/ci.yml`, `scripts/build_*`, `apps/desktop/installer/*.iss` | não executado aqui |
 
-Testes: `cargo test --workspace` → 49 ok (+1 benchmark `--ignored`); clippy `-D warnings` limpo; fmt aplicado.
+Testes: `cargo test --workspace` → 52 ok (+1 benchmark `--ignored`); clippy `-D warnings` limpo; fmt aplicado.
 
 ## Bloqueios reais
-- Android SDK/NDK: `dl.google.com` bloqueado neste ambiente → APK e cross-compile JNI só no CI (`android` job). Código Kotlin não compilado localmente.
+- Android: SDK/NDK instalados (licença aceita pelo usuário); APK gerado aqui. Chave de assinatura local em `apps/android/keystore/` + `key.properties` (fora do git) — usuário deve guardá-la ou substituí-la pela própria antes de publicar.
+- GitHub não conectado à sessão → workflow Windows não executado.
 - Windows: sem runner Windows aqui → `.exe`/instalador só no CI (`desktop-windows`).
 - Metas de APK <40 MB / RAM <100 MB não medidas (estimativa: lib nativa ~5 MB/ABI; dataset embutido 0,8 MB).
 
@@ -33,8 +36,7 @@ Testes: `cargo test --workspace` → 49 ok (+1 benchmark `--ignored`); clippy `-
 1. Rodar CI e corrigir eventuais erros de compilação Android/Windows.
 2. Fase 8 — validar com capturas reais do Champions (calibrar layout de referência do usuário; medir precisão de HP/sprites/OCR) e adicionar frases PT-BR quando confirmadas no jogo.
 3. Mecânicas faltantes (SPEC §2): Substitute, Encore/Taunt, confusão, golpes de poder variável, ordem dinâmica pós-Tailwind.
-4. Fase 9: comparação ação realizada × alternativas por turno (registro estruturado de ações), estatísticas por Pokémon.
 5. Fase 10: benchmarks em aparelho de 2 GB, auditoria de licenças (`cargo deny`), tela de edição de recursos do inventário.
 
 ## Próxima tarefa
-Executar o workflow CI no GitHub e estabilizar builds Android/Windows (incluindo OCR C++/WinRT e ML Kit); depois Fase 9 (comparação ação realizada × alternativas por turno).
+Conectar GitHub, enviar o repositório e rodar o workflow `desktop-windows` para gerar `SyberoInteligencePro.exe`/`SyberoInteligencePro-Setup.exe`; testar o APK em aparelho real; Fase 10 (benchmarks em aparelho de 2 GB, auditoria de licenças).
