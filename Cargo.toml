@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["core/sybero-core", "bindings/ffi"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Marcelo de Oliveira Lima"]
+license = "Proprietary"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true

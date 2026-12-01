@@ -1,0 +1,18 @@
+[package]
+name = "sybero-ffi"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+name = "sybero_core"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[features]
+default = []
+jni = ["dep:jni"]
+
+[dependencies]
+sybero-core = { path = "../../core/sybero-core" }
+jni = { version = "0.21", optional = true, default-features = false }

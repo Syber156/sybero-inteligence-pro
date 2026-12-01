@@ -1,0 +1,14 @@
+{
+  "name": "Sybero Inteligence Pro",
+  "desktop_edition": "Sybero Inteligence Pro — Desktop Edition",
+  "mobile_edition": "Sybero Inteligence Pro — Mobile Edition",
+  "slogan": "Competitive Battle Analytics",
+  "repository": "sybero-inteligence-pro",
+  "windows_executable": "SyberoInteligencePro.exe",
+  "windows_installer": "SyberoInteligencePro-Setup.exe",
+  "android_apk": "SyberoInteligencePro.apk",
+  "android_application_id": "com.sybero.inteligencepro",
+  "author": "Marcelo de Oliveira Lima",
+  "author_signature": "Desenvolvido por Marcelo de Oliveira Lima",
+  "version": "0.1.0"
+}

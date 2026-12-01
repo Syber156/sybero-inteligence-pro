@@ -1,0 +1,18 @@
+{
+  "id": "champions-singles-flat",
+  "name": "Champions Singles (Flat Rules)",
+  "format": "singles",
+  "bring": 6,
+  "pick": 3,
+  "level": 50,
+  "stat_system": "champions_sp",
+  "sp_max_total": 66,
+  "sp_max_stat": 32,
+  "item_clause": true,
+  "species_clause": true,
+  "max_megas_per_battle": 1,
+  "banned_tags": ["Mythical", "Restricted Legendary"],
+  "dataset": "showdown-champions",
+  "source": "Pokémon Showdown config/formats.ts + data/mods/champions (MIT); Flat Rules",
+  "validation": "reference_unverified"
+}
