@@ -1,0 +1,91 @@
+# Sybero Inteligence Pro — CI: motor Rust, Desktop (Windows) e Mobile (Android).
+# Desenvolvido por Marcelo de Oliveira Lima
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  engine:
+    name: Motor Rust (testes, lint, regressão)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: 'clippy, rustfmt' }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo test --workspace --release -- --ignored
+      - name: Verifica tokens/marca gerados
+        run: python3 scripts/gen_tokens.py && git diff --exit-code
+
+  desktop-windows:
+    name: Desktop Edition (Windows)
+    needs: engine
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Testes de interface
+        working-directory: apps/desktop
+        run: flutter pub get; flutter analyze; flutter test
+      - name: Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build Release, portátil e instalador
+        shell: pwsh
+        run: ./scripts/build_windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SyberoInteligencePro-Windows
+          path: |
+            dist/SyberoInteligencePro-Setup.exe
+            dist/SyberoInteligencePro-portable-win64.zip
+
+  android:
+    name: Mobile Edition (Android)
+    needs: engine
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.SYBERO_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - name: NDK
+        run: echo "y" | sdkmanager "ndk;27.2.12479018" && echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Keystore (opcional, via secrets)
+        if: env.HAS_KEYSTORE == 'true'
+        env: { KEYSTORE_B64: '${{ secrets.SYBERO_KEYSTORE_B64 }}' }
+        run: echo "$KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/release.jks && echo "SYBERO_KEYSTORE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+      - name: Build APKs
+        env:
+          SYBERO_KEYSTORE_PASSWORD: ${{ secrets.SYBERO_KEYSTORE_PASSWORD }}
+          SYBERO_KEY_ALIAS: ${{ secrets.SYBERO_KEY_ALIAS }}
+          SYBERO_KEY_PASSWORD: ${{ secrets.SYBERO_KEY_PASSWORD }}
+        run: ./scripts/build_android.sh
+      - name: Tamanho do APK (meta < 40 MB)
+        run: ls -la dist/*.apk && test $(stat -c%s dist/SyberoInteligencePro-arm64-v8a.apk) -lt 41943040
+      - uses: actions/upload-artifact@v4
+        with: { name: SyberoInteligencePro-Android, path: dist/*.apk }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop-windows, android]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: 'dist/*' }

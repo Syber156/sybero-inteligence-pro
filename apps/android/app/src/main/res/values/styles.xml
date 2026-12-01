@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Sybero" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sy_background</item>
+        <item name="android:colorPrimary">@color/sy_primary</item>
+        <item name="android:colorAccent">@color/sy_primary</item>
+        <item name="android:statusBarColor">@color/sy_surface</item>
+        <item name="android:navigationBarColor">@color/sy_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColorPrimary">@color/sy_text_primary</item>
+        <item name="android:textColorSecondary">@color/sy_text_secondary</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+    <style name="SyTab">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">@dimen/sy_touch</item>
+        <item name="android:textSize">@dimen/sy_text_secondary</item>
+        <item name="android:textColor">@color/sy_text_secondary</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+    </style>
+</resources>

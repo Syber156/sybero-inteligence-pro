@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Início</string>
+    <string name="tab_battle">Batalha</string>
+    <string name="tab_teams">Times</string>
+    <string name="tab_more">Mais</string>
+    <string name="loading">Carregando motor…</string>
+    <string name="engine_error">Não foi possível iniciar o motor</string>
+    <string name="data_unverified">Dados de referência não verificados oficialmente para Pokémon Champions.</string>
+    <string name="compliance_live">Assistência durante partidas reais só deve ser usada onde for expressamente permitida pelas regras vigentes.</string>
+    <string name="compliance_confirm">Confirmo que usarei a assistência durante partidas apenas onde ela é expressamente permitida. O aplicativo não lê memória, não intercepta rede e não automatiza comandos.</string>
+</resources>

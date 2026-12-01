@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/sy_touch"
+    android:orientation="vertical" android:paddingVertical="@dimen/sy_space_8" android:background="?android:attr/selectableItemBackground">
+    <TextView android:id="@+id/row_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/sy_text_primary" android:textSize="@dimen/sy_text_body" />
+    <TextView android:id="@+id/row_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/sy_text_secondary" android:textSize="@dimen/sy_text_secondary" />
+    <View android:layout_width="match_parent" android:layout_height="@dimen/sy_border" android:layout_marginTop="@dimen/sy_space_8" android:background="@color/sy_border" />
+</LinearLayout>

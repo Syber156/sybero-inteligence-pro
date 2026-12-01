@@ -255,7 +255,9 @@ pub fn joint_actions(ds: &Dataset, st: &BattleState, side: usize, k: usize) -> V
 }
 
 /// Política gulosa pública (simulador/treino).
-pub fn greedy_policy(ds: &Dataset, st: &BattleState, side: usize, rng: &mut SmallRng) -> Vec<(Slot, Action)> { greedy(ds, st, side, rng) }
+pub fn greedy_policy(ds: &Dataset, st: &BattleState, side: usize, rng: &mut SmallRng) -> Vec<(Slot, Action)> {
+    greedy(ds, st, side, rng)
+}
 
 /// Política gulosa para rollouts: maior valor imediato.
 fn greedy(ds: &Dataset, st: &BattleState, side: usize, rng: &mut SmallRng) -> Vec<(Slot, Action)> {
@@ -626,6 +628,46 @@ mod tests {
         assert!(r.best.damage[0].ko_chance.unwrap() > 0.99);
         assert!(r.second.is_some());
         assert!(r.complete);
+    }
+
+    /// Benchmark (release): primeira recomendação válida em Doubles no perfil Ultra Lite dentro do orçamento.
+    #[test]
+    #[ignore]
+    fn perf_ultra_lite_doubles_budget() {
+        let ds = dataset();
+        let rs = Ruleset::builtin_doubles();
+        let a = [
+            set("incineroar", "intimidate", None, "careful", Stats::default(), &["fakeout", "flareblitz", "darkestlariat", "protect"]),
+            set(
+                "garchomp",
+                "roughskin",
+                None,
+                "jolly",
+                Stats { atk: 32, spe: 32, ..Default::default() },
+                &["earthquake", "rockslide", "protect", "dragonclaw"],
+            ),
+        ];
+        let b = [
+            set("whimsicott", "prankster", None, "timid", Stats::default(), &["tailwind", "moonblast", "protect", "encore"]),
+            set("kingambit", "defiant", None, "adamant", Stats::default(), &["kowtowcleave", "suckerpunch", "protect", "ironhead"]),
+        ];
+        let st = BattleState::new(ds, &rs, [&a, &b]).unwrap();
+        let mut inp = input(ds, st);
+        inp.budget = Budget::for_profile(Profile::UltraLite);
+        let cancel = AtomicBool::new(false);
+        let t0 = Instant::now();
+        let mut first: Option<u128> = None;
+        let r = recommend(&inp, &cancel, |_| {
+            if first.is_none() {
+                first = Some(t0.elapsed().as_millis());
+            }
+        })
+        .ok()
+        .unwrap();
+        let total = t0.elapsed().as_millis();
+        eprintln!("primeiro resultado {:?} ms, total {total} ms, {} simulações", first, r.simulations);
+        assert!(first.unwrap() < 600, "primeiro resultado em < 600 ms");
+        assert!(total < 1500);
     }
 
     #[test]

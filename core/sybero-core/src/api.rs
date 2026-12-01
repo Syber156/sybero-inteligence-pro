@@ -396,7 +396,11 @@ impl Engine {
             "analysis.snapshot" => {
                 // Treinamento/replay: analisa um estado salvo sem alterar a sessão ativa.
                 let sess: Session = p(&v["session"])?;
-                let profile = match v.get("profile").and_then(|x| x.as_str()) { Some("performance") => Profile::Performance, Some("balanced") => Profile::Balanced, _ => Profile::UltraLite };
+                let profile = match v.get("profile").and_then(|x| x.as_str()) {
+                    Some("performance") => Profile::Performance,
+                    Some("balanced") => Profile::Balanced,
+                    _ => Profile::UltraLite,
+                };
                 let budget = Budget::for_profile(profile);
                 let seed = v.get("seed").and_then(|x| x.as_u64()).unwrap_or(1);
                 let mut rng = SmallRng::seed_from_u64(seed);
@@ -407,10 +411,21 @@ impl Engine {
                 let mut unknowns = Vec::new();
                 for _ in 0..budget.determinizations.max(1) {
                     let d = belief::determinize(&ds, &sess, meta, &mut rng)?;
-                    cert += d.certainty; unknowns = d.unknowns; worlds.push((d.state, 1.0));
+                    cert += d.certainty;
+                    unknowns = d.unknowns;
+                    worlds.push((d.state, 1.0));
                 }
                 let n = budget.determinizations.max(1) as f32;
-                let input = SearchInput { ds: &ds, worlds, side: 0, budget, data_confidence: if ds.meta.validation == "verified" { 1.0 } else { 0.7 }, hidden_info: cert / n, unknowns, seed };
+                let input = SearchInput {
+                    ds: &ds,
+                    worlds,
+                    side: 0,
+                    budget,
+                    data_confidence: if ds.meta.validation == "verified" { 1.0 } else { 0.7 },
+                    hidden_info: cert / n,
+                    unknowns,
+                    seed,
+                };
                 let cancel = std::sync::atomic::AtomicBool::new(false);
                 json!(ai::recommend(&input, &cancel, |_| {}).map_err(|_| "cancelado".to_string())?)
             }
@@ -428,10 +443,21 @@ impl Engine {
                 let mut rng = SmallRng::seed_from_u64(seed);
                 while st.winner.is_none() && st.field.turn < max_turns {
                     let mut c = if ai_side {
-                        let input = SearchInput { ds: &ds, worlds: vec![(st.clone(), 1.0)], side: 0, budget: Budget::for_profile(Profile::UltraLite), data_confidence: 0.7, hidden_info: 1.0, unknowns: vec![], seed: rng.gen() };
+                        let input = SearchInput {
+                            ds: &ds,
+                            worlds: vec![(st.clone(), 1.0)],
+                            side: 0,
+                            budget: Budget::for_profile(Profile::UltraLite),
+                            data_confidence: 0.7,
+                            hidden_info: 1.0,
+                            unknowns: vec![],
+                            seed: rng.gen(),
+                        };
                         let cancel = std::sync::atomic::AtomicBool::new(false);
                         ai::recommend(&input, &cancel, |_| {}).map(|r| r.best.actions).unwrap_or_default()
-                    } else { ai::greedy_policy(&ds, &st, 0, &mut rng) };
+                    } else {
+                        ai::greedy_policy(&ds, &st, 0, &mut rng)
+                    };
                     c.extend(ai::greedy_policy(&ds, &st, 1, &mut rng));
                     st.step(&ds, &c, &mut rng);
                 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Layout principal: conteúdo + navegação inferior (Início, Batalha, Times, Mais). Desenvolvido por Marcelo de Oliveira Lima -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/sy_background" android:fitsSystemWindows="true">
+    <FrameLayout android:id="@+id/host" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <View android:layout_width="match_parent" android:layout_height="@dimen/sy_border" android:background="@color/sy_border" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:orientation="horizontal" android:background="@color/sy_surface">
+        <TextView android:id="@+id/tab_home" style="@style/SyTab" android:text="@string/tab_home" />
+        <TextView android:id="@+id/tab_battle" style="@style/SyTab" android:text="@string/tab_battle" />
+        <TextView android:id="@+id/tab_teams" style="@style/SyTab" android:text="@string/tab_teams" />
+        <TextView android:id="@+id/tab_more" style="@style/SyTab" android:text="@string/tab_more" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Home</string>
+    <string name="tab_battle">Battle</string>
+    <string name="tab_teams">Teams</string>
+    <string name="tab_more">More</string>
+    <string name="loading">Loading engine…</string>
+    <string name="engine_error">Could not start the engine</string>
+    <string name="data_unverified">Reference data not officially verified for Pokémon Champions.</string>
+    <string name="compliance_live">Live-match assistance must only be used where expressly allowed by current rules.</string>
+    <string name="compliance_confirm">I confirm I will only use live assistance where expressly allowed. The app does not read memory, intercept network traffic or automate inputs.</string>
+</resources>
