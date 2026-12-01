@@ -19,6 +19,7 @@ class MoreScreen(act: MainActivity) : Screen(act) {
         val entries = listOf<Pair<Pair<String, String>, () -> Screen>>(
             ("Inventário" to "Seus Pokémon cadastrados") to { InventoryScreen(act) },
             ("Calculadora de dano" to "Dano, distribuição e chance de KO") to { DamageScreen(act) },
+            ("Visão" to "Capturas, gravações, OCR e captura autorizada") to { VisionScreen(act) },
             ("Meta atual" to "Dados importados de fontes autorizadas") to { MetaScreen(act) },
             ("Histórico" to "Partidas e taxas observadas") to { HistoryScreen(act) },
             ("Configurações" to "Desempenho, conformidade e backup") to { SettingsScreen(act) },
@@ -48,7 +49,7 @@ class InventoryScreen(act: MainActivity) : Screen(act) {
         scroll(root)
     }
 
-    private fun edit(m: JSONObject?) = with(act) {
+    private fun edit(m: JSONObject?): Unit = with(act) {
         val set = m?.getJSONObject("set") ?: JSONObject().put("species", "").put("moves", JSONArray()).put("sp", JSONObject())
         val notes = input("Observações", m?.optString("notes") ?: "")
         AlertDialog.Builder(this).setView(android.widget.ScrollView(this).apply { addView(vbox().apply { addView(setEditor(set)); addView(notes) }) })
@@ -59,6 +60,7 @@ class InventoryScreen(act: MainActivity) : Screen(act) {
             }
             .apply { if (m != null) setNeutralButton("Excluir") { _, _ -> Engine.call("inventory.delete", JSONObject().put("id", m.getString("id"))) { refresh() } } }
             .setNegativeButton("Cancelar", null).show()
+        Unit
     }
 }
 

@@ -11,6 +11,10 @@ object NativeCore {
     @JvmStatic external fun init(dbPath: String): String
     @JvmStatic external fun call(request: String): String
     @JvmStatic external fun cancel()
+    /** Imagem codificada (PNG/JPEG) — análise de capturas e frames de gravações. */
+    @JvmStatic external fun analyzeImage(bytes: ByteArray, params: String): String
+    /** Frame RGBA de captura ao vivo (ByteBuffer direto do ImageReader). Exige autorização no motor. */
+    @JvmStatic external fun analyzeRgba(buffer: java.nio.ByteBuffer, width: Int, height: Int, rowStride: Int, params: String): String
 }
 
 class EngineError(msg: String) : Exception(msg)

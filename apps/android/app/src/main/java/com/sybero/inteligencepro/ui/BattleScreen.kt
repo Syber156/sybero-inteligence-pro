@@ -28,7 +28,7 @@ class BattleScreen(act: MainActivity) : Screen(act) {
         scroll(root)
     }
 
-    private fun startView(body: LinearLayout) = with(act) {
+    private fun startView(body: LinearLayout): Unit = with(act) {
         body.removeAllViews()
         var format = "doubles"; var teamId: String? = null
         val p = panel()
@@ -47,7 +47,7 @@ class BattleScreen(act: MainActivity) : Screen(act) {
         body.addView(p)
     }
 
-    private fun sessionView(body: LinearLayout, s: JSONObject) = with(act) {
+    private fun sessionView(body: LinearLayout, s: JSONObject): Unit = with(act) {
         body.removeAllViews()
         val sets = s.getJSONObject("team").getJSONArray("sets")
         val mine = s.getJSONArray("mine")
@@ -119,7 +119,7 @@ class BattleScreen(act: MainActivity) : Screen(act) {
         Engine.call("session.update", patch, onError = { act.toast(it) }) { s -> sessionView(body, s as JSONObject) }
     }
 
-    private fun analyze(status: android.widget.TextView, box: LinearLayout) = with(act) {
+    private fun analyze(status: android.widget.TextView, box: LinearLayout): Unit = with(act) {
         val profile = DeviceProfile.effective(Data.profile, DeviceProfile.snapshot(this))
         status.text = "Analisando (perfil $profile)…"
         box.removeAllViews()
@@ -131,7 +131,7 @@ class BattleScreen(act: MainActivity) : Screen(act) {
         }
     }
 
-    private fun renderRec(box: LinearLayout, rec: JSONObject) = with(act) {
+    private fun renderRec(box: LinearLayout, rec: JSONObject): Unit = with(act) {
         box.removeAllViews()
         val best = rec.getJSONObject("best")
         box.addView(text("Melhor ação estimada", R.dimen.sy_text_secondary, secondary = true))
@@ -172,7 +172,7 @@ class BattleScreen(act: MainActivity) : Screen(act) {
 
     private fun slotOptions(slots: Int) = listOf<Int?>(null).plus((0 until slots).toList()).map { it to (if (it == null) "Reserva" else "Ativo ${it + 1}") }
 
-    private fun editOpp(body: LinearLayout, opp: JSONArray, i: Int, slots: Int) = with(act) {
+    private fun editOpp(body: LinearLayout, opp: JSONArray, i: Int, slots: Int): Unit = with(act) {
         val o = opp.getJSONObject(i)
         val v = vbox()
         v.addView(autocomplete("Espécie", Data.species, o.optString("species")) { o.put("species", it) })
@@ -190,9 +190,10 @@ class BattleScreen(act: MainActivity) : Screen(act) {
             }
             .setNeutralButton("Remover") { _, _ -> opp.remove(i); update(body, JSONObject().put("opponent", opp)) }
             .setNegativeButton("Cancelar") { _, _ -> if (opp.getJSONObject(i).optString("species").isEmpty()) opp.remove(i) }.show()
+        Unit
     }
 
-    private fun editMine(body: LinearLayout, mine: JSONArray, i: Int, slots: Int) = with(act) {
+    private fun editMine(body: LinearLayout, mine: JSONArray, i: Int, slots: Int): Unit = with(act) {
         val m = mine.getJSONObject(i)
         val v = vbox()
         v.addView(text("HP %", R.dimen.sy_text_secondary, secondary = true)); v.addView(hpSeek(m.optDouble("hp_pct", 100.0)) { m.put("hp_pct", it) })
@@ -201,5 +202,6 @@ class BattleScreen(act: MainActivity) : Screen(act) {
             if (!m.isNull("active_slot")) for (k in 0 until mine.length()) { val o = mine.getJSONObject(k); if (k != i && !o.isNull("active_slot") && o.getInt("active_slot") == m.getInt("active_slot")) o.put("active_slot", JSONObject.NULL) }
             update(body, JSONObject().put("mine", mine))
         }.setNegativeButton("Cancelar", null).show()
+        Unit
     }
 }

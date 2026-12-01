@@ -9,7 +9,7 @@
 Funciona 100% offline: sem login, servidor, assinatura ou IA paga. Motor estratégico algorítmico em Rust compartilhado pelas duas edições.
 
 ## Funcionalidades
-Batalhas Singles/Doubles com sessões isoladas e recomendações progressivas (melhor ação, alternativa, opção conservadora, dano, chance de KO, riscos, respostas prováveis, confiança) · Calculadoras de dano/velocidade/tipos · Team Builder (7 modos, 10 arquétipos) · Team Optimizer com bloqueios · Avaliação 0–100 documentada · Matriz de cobertura e de matchups · Inventário ilimitado · Meta (importação validada) · Simulador · Treinamento (reanálise de partidas) · Histórico · Backup/transferência PC↔Android por arquivo JSON.
+Batalhas Singles/Doubles com sessões isoladas e recomendações progressivas (melhor ação, alternativa, opção conservadora, dano, chance de KO, riscos, respostas prováveis, confiança) · Calculadoras de dano/velocidade/tipos · Team Builder (7 modos, 10 arquétipos) · Team Optimizer com bloqueios · Avaliação 0–100 documentada · Matriz de cobertura e de matchups · Inventário ilimitado · Meta (importação validada) · Visão (capturas, gravações, OCR do sistema, calibração e correção manual; captura ao vivo só em ambiente autorizado) · Simulador · Treinamento (reanálise de partidas) · Histórico · Backup/transferência PC↔Android por arquivo JSON.
 
 ## Dados e limitações
 - Dataset de referência: Pokémon Showdown, mod `champions` (MIT), **não verificado oficialmente** — sinalizado na interface.

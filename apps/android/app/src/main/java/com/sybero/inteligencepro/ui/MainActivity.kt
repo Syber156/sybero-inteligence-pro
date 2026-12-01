@@ -111,6 +111,7 @@ class MainActivity : Activity() {
     @Deprecated("API de resultado compatível com Android 8")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (handleVision(requestCode, resultCode, data)) return
         val uri = data?.data
         if (resultCode == RESULT_OK && uri != null) handleDocument(requestCode, uri)
     }

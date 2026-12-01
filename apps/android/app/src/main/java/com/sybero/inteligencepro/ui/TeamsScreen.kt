@@ -114,14 +114,15 @@ class TeamEditScreen(act: MainActivity, private val team: JSONObject?) : Screen(
         scroll(root)
     }
 
-    private fun edit(i: Int) = with(act) {
+    private fun edit(i: Int): Unit = with(act) {
         val s = members.getJSONObject(i)
         android.app.AlertDialog.Builder(this).setView(android.widget.ScrollView(this).apply { addView(vbox().apply { addView(setEditor(s)) }) })
             .setPositiveButton("OK") { _, _ -> cleanSet(s); if (s.optString("species").isEmpty()) members.remove(i); refresh() }
             .setNegativeButton("Cancelar") { _, _ -> if (s.optString("species").isEmpty()) { members.remove(i); refresh() } }.show()
+        Unit
     }
 
-    private fun evaluate(box: LinearLayout) = with(act) {
+    private fun evaluate(box: LinearLayout): Unit = with(act) {
         box.removeAllViews()
         val p = JSONObject().put("format", format).put("members", members)
         Engine.call("team.validate", p) { iss ->

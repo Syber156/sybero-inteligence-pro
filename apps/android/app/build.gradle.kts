@@ -64,4 +64,6 @@ android.applicationVariants.all {
 
 dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    // OCR opcional via Google Play Services (modelo baixado sob demanda; não infla o APK).
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 }

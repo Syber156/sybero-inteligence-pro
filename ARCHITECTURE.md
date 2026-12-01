@@ -18,7 +18,7 @@
 5. **IA algorítmica** (sem LLM): determinização de informação oculta + Monte Carlo de 1 turno com rollouts gulosos opcionais, matriz de payoff ações×respostas, score robusto `0.7·esperado + 0.3·pior caso`, oponente modelado por softmax. Paralelismo com `std::thread::scope`; cancelamento por `AtomicBool`; resultados progressivos em potências de 2 de rodadas.
 6. **Isolamento de sessão**: `SessionManager` com época monotônica e token de cancelamento por sessão; `Ticket` rejeita resultados obsoletos; snapshot do time com SHA-256.
 7. **Team Builder**: busca em feixe + busca local (hill climbing) sobre pool pré-filtrado (60 candidatos) para evitar explosão combinatória; avaliação por 8 dimensões documentadas.
-8. **Visão computacional** (fase 8): processamento leve (recortes, hash perceptual, OCR localizado), sem modelos obrigatórios.
+8. **Visão computacional**: processamento de imagem em Rust puro (crate `image` só com PNG/JPEG); OCR delegado às APIs oficiais das plataformas (Windows.Media.Ocr via canal C++/WinRT no runner; ML Kit não empacotado no APK) em vez de OCR próprio, por precisão e tamanho. Reconhecimento de sprites por templates aprendidos com o usuário (sem distribuir assets proprietários). Captura: Android MediaProjection em serviço de primeiro plano com consentimento; Windows usa ferramentas oficiais de captura do sistema + pasta monitorada por eventos (sem hooks de captura próprios). Conformidade aplicada na UI e no motor (`live_assist_authorized`).
 
 ## Fluxo de recomendação
 `session.update` (observações) → `session.recommend` → `belief::determinize` (N mundos) → `ai::recommend` (progressivo) → `SessionManager::apply(ticket)` → persistência.
