@@ -1,0 +1,2 @@
+01d2aadca7680e3727715672127f1845f4f0a8ef85ae2ce6920c81c8d2e4cf61  SyberoInteligencePro-arm64-v8a.apk
+6603c5a6290582259bd71601f4ea885f5dd2bc804c40a4e5cc869487dd833c80  SyberoInteligencePro.apk
